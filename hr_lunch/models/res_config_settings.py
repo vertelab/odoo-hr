@@ -68,6 +68,9 @@ class ResConfigSettings(models.TransientModel):
         # the company raised AttributeError on every click, so the button never
         # reached Nominatim at all.
         company = self.env.company
+        # Adressen bor på company.partner_id. `_display_address` finns bara på
+        # res.partner, inte på res.company — anropet på företaget kastade
+        # AttributeError och knappen gjorde ingenting alls.
         address = company.partner_id._display_address(without_company=True)
         address = " ".join(address.replace("\n", ", ").split())
         if not address:
