@@ -289,12 +289,18 @@
                     <field name="show_clear_button" invisible="1"/>
                     <field name="show_menu_button" invisible="1"/>
                 </sheet>
-                <!-- Chatter MÅSTE ligga efter </sheet>, aldrig inuti. -->
-                <div class="oe_chatter">
-                    <field name="message_follower_ids"/>
-                    <field name="activity_ids"/>
-                    <field name="message_ids"/>
-                </div>
+                <!-- Odoo 18: `<chatter/>` är en egen tagg, inte det gamla
+                     `div.oe_chatter` med tre fält. `form_compiler.js` i
+                     mail-modulen fångar den via `selector: "chatter"` och
+                     bygger komponenten — den läser threadModel/threadId ur
+                     recordet själv. Fälten message_ids m.fl. behöver inte
+                     deklareras; att deklarera dem manuellt är 16-mönstret och
+                     renderar ingenting i 18.
+
+                     Den MÅSTE ligga efter </sheet>. Ligger den inuti behåller
+                     kompilatorn den där ("if chatter is inside sheet, keep it
+                     there") och layouten blir fel. -->
+                <chatter/>
             </form>
         </field>
     </record>
