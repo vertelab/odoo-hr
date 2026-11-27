@@ -256,6 +256,52 @@ class LunchChoice(models.Model):
                 haversine(company_lat, company_lon, record.geo_lat, record.geo_lon)
             )
 
+    def action_update_distance(self):
+        """Button: recompute dist_m for these rows against the current office.
+
+        The field is a stored compute with `@api.depends('geo_lat', 'geo_lon')`
+        — it follows the *restaurant*. The company position lives in
+        ir.config_parameter and is not a dependency, so moving the office
+        leaves every distance pointing at the old address until each row is
+        written for some other reason.
+
+        That is not a missing dependency to add: a config parameter cannot be
+        a compute dependency in Odoo. The deliberate button is the honest
+        answer — the distances change when someone asks them to.
+
+        `dist_m` is invalidated first. Writing the same value it already holds
+        would be a no-op, and the recompute would never run.
+        """
+        if not self:
+            return {
+                'type': 'ir.actions.client',
+                'tag': 'display_notification',
+                'params': {'type': 'warning', 'message': _("No restaurants selected.")},
+            }
+
+        company_lat, company_lon = self._company_position()
+        if company_lat is None:
+            raise UserError(
+                _("The office position is not set. Fill it in under "
+                  "Settings > Lunch before updating distances.")
+            )
+
+        companies = self.exists()
+        companies.invalidate_recordset(['dist_m'])
+        companies.modified(['dist_m'])
+        companies._compute_distance()
+
+        return {
+            'type': 'ir.actions.client',
+            'tag': 'display_notification',
+            'params': {
+                'type': 'success',
+                'message': _("Distance updated for %(count)s restaurants.")
+                           % {'count': len(companies)},
+                'next': {'type': 'ir.actions.act_window_close'},
+            },
+        }
+
     @api.depends('dist_m', 'geo_lat', 'geo_lon')
     def _compute_walk(self):
         """Walking distance from OSRM, falling back to dist_m.

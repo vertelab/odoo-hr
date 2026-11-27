@@ -11,7 +11,8 @@ read or stored. The question is only "is there a menu behind this link".
 import logging
 import urllib.request
 
-from odoo import api, fields, models
+from odoo import api, fields, models, _
+from odoo.exceptions import UserError
 
 from .res_config_settings import NOMINATIM_USER_AGENT
 
@@ -84,21 +85,58 @@ class LunchChoice(models.Model):
         """
         counts = {'ok': 0, 'weak': 0, 'dead': 0}
         restaurants = self.search([('link_to_menu', '!=', False)])
-        now = fields.Datetime.now()
 
         for restaurant in restaurants:
-            url = (restaurant.link_to_menu or '').strip()
-            if not url:
-                continue
-            status = self._check_menu_url(url)
-            restaurant.write({'link_status': status, 'link_checked_at': now})
-            counts[status] += 1
+            status = restaurant._check_and_write_link()
+            if status:
+                counts[status] += 1
 
         _logger.info(
             "Menu link health: %(ok)s ok, %(weak)s weak, %(dead)s dead",
             counts,
         )
         return counts
+
+    def action_check_menu_link(self):
+        """Button: check this restaurant's menu link and reload the form.
+
+        The cron calls `check_menus()`, which walks every row and uses the
+        same `_check_and_write_link()`. One code path, so the button and the
+        cron cannot disagree about what a status means.
+
+        A row without a link is not an error the user should have to dismiss:
+        it is simply nothing to check, and the button says so.
+        """
+        self.ensure_one()
+        if not (self.link_to_menu or '').strip():
+            raise UserError(_("There is no menu link to check."))
+
+        status = self._check_and_write_link()
+        return {
+            'type': 'ir.actions.client',
+            'tag': 'display_notification',
+            'params': {
+                'type': 'success' if status == 'ok' else 'warning',
+                'message': _("Menu link is %(status)s.") % {'status': status},
+                'next': {'type': 'ir.actions.act_window_close'},
+            },
+        }
+
+    def _check_and_write_link(self):
+        """Measure one row and store the result. Returns the status, or None.
+
+        `link_checked_at` is written on every run, including a dead one: the
+        timestamp answers "when did we last look", not "when was it last ok".
+        Without that, a link that has been dead for months looks unmeasured.
+        """
+        self.ensure_one()
+        url = (self.link_to_menu or '').strip()
+        if not url:
+            return None
+
+        status = self._check_menu_url(url)
+        self.write({'link_status': status, 'link_checked_at': fields.Datetime.now()})
+        return status
 
     @api.model
     def _check_menu_url(self, url):

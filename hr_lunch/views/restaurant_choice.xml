@@ -138,6 +138,16 @@
                  avstånd, men INTE för betyg (ett medelvärde summeras inte). -->
             <list class="custom_tree_view" string="Restaurants"
                   multi_edit="1">
+                <!-- Header-knapp: körs på markerade rader. Utan markering
+                     räknar den om hela katalogen — det är vad man vill när
+                     kontoret flyttat och ingen rad är vald än. -->
+                <header>
+                    <button name="action_update_distance"
+                            type="object"
+                            string="Update distance"
+                            icon="fa-map-marker"
+                            title="Recompute the distance to the office for the selected restaurants"/>
+                </header>
                 <field name="rest_name" class="custom_field_width"/>
                 <field name="rest_address" optional="show"/>
                 <field name="voter_amount" sum="Votes" optional="show"/>
@@ -231,13 +241,26 @@
                     <group>
                         <group string="Contact">
                             <field name="rest_address"/>
-                            <field name="link_to_menu" widget="url"/>
                         </group>
                         <group string="Position">
+                            <field name="geo_lat" readonly="1"/>
+                            <field name="geo_lon" readonly="1"/>
                             <field name="dist_m" readonly="1"/>
                             <field name="dist_walk_m" readonly="1"/>
                         </group>
                     </group>
+                    <div class="mb-3">
+                        <button name="action_update_distance"
+                                type="object"
+                                string="Update distance"
+                                icon="fa-map-marker"
+                                class="btn-secondary"/>
+                        <span class="text-muted ms-2">
+                            Recomputes this row against the office position in
+                            Settings &gt; Lunch. The distance is stored and does
+                            not follow a moved office on its own.
+                        </span>
+                    </div>
                     <notebook>
                         <page string="Ratings" name="ratings">
                             <group>
@@ -276,13 +299,31 @@
                             </field>
                         </page>
                         <page string="Link health" name="link_health">
+                            <!-- Länken bor här, inte under Contact: den är
+                                 det fliken mäter. Att ha den på ett ställe
+                                 och resultatet på ett annat tvingade läsaren
+                                 att hoppa mellan flikar för att se vad som
+                                 kontrollerades. -->
                             <group>
+                                <field name="link_to_menu" widget="url"/>
                                 <field name="link_status" widget="badge"
                                     decoration-success="link_status == 'ok'"
                                     decoration-warning="link_status == 'weak'"
                                     decoration-danger="link_status == 'dead'"/>
                                 <field name="link_checked_at" readonly="1"/>
                             </group>
+                            <div class="mt-2">
+                                <button name="action_check_menu_link"
+                                        type="object"
+                                        string="Check link"
+                                        icon="fa-refresh"
+                                        class="btn-secondary"/>
+                                <span class="text-muted ms-2">
+                                    Fetches the URL and writes the status and
+                                    the check time. The weekly cron runs the
+                                    same method.
+                                </span>
+                            </div>
                         </page>
                     </notebook>
                     <field name="show_vote_button" invisible="1"/>
