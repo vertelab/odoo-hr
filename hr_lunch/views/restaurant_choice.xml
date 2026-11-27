@@ -386,6 +386,7 @@
         id="lunch_menu"
         name="Lunch Menu"
         action="lunch_menu_action"
+        web_icon="hr_lunch,static/description/icon.png"
     />
 
     <menuitem
