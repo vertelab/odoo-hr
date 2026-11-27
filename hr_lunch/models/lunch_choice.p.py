@@ -408,8 +408,6 @@ class LunchChoice(models.Model):
         return self.env.user in record.line_ids.vote_user
 
 
-    # Admins may not vote. Named so the rule is visible where it is enforced.
-    VOTING_BLOCKED_GROUP = "base.group_erp_manager"
     # A user may back at most this many restaurants per day.
     MAX_VOTES_PER_USER = 3
 
@@ -428,9 +426,6 @@ class LunchChoice(models.Model):
         """
         self.ensure_one()
         user = self.env.user
-
-        if user.has_group(self.VOTING_BLOCKED_GROUP):
-            raise UserError(_("Administrators are not allowed to vote."))
 
         Vote = self.env["lunch.choice.line"]
         if Vote.search_count([("parent_id", "=", self.id), ("vote_user", "=", user.id)]):
