@@ -19,6 +19,16 @@ class lunchChoiceWinnerHistory(models.Model):
     # Same fix as lunch.choice.line.vote_date: a default, not a compute.
     date = fields.Date(default=fields.Date.context_today, store=True)
     winner_id = fields.Many2one(comodel_name="lunch.choice", string="Winner", required=True, ondelete="cascade")
+    # Which day's vote this win came from. Set when the session closes; empty
+    # for rows written before sessions existed.
+    session_id = fields.Many2one(
+        comodel_name="lunch.vote.session",
+        string="Vote session",
+        ondelete="set null",
+        index=True,
+    )
+    vote_count = fields.Integer(
+        string="Votes", related="session_id.vote_count", store=False)
     winner_restaurant = fields.Char(string="Name of restaurant", related="winner_id.rest_name")
     winner_url = fields.Char(string="Url to menu", related="winner_id.link_to_menu")
     winner_address = fields.Char(string="Address", related="winner_id.rest_address")
@@ -33,18 +43,29 @@ class LunchChoiceLine(models.Model):
 
     parent_id = fields.Many2one("lunch.choice", string="Lunch field", required=True, ondelete="cascade")
     vote_user = fields.Many2one("res.users", string="Votes", required=True, ondelete="cascade")
+    # The day the vote belongs to. This is what makes history possible: the
+    # votes are no longer deleted every morning, they stay in their session.
+    session_id = fields.Many2one(
+        comodel_name="lunch.vote.session",
+        string="Vote session",
+        required=True,
+        ondelete="cascade",
+        index=True,
+    )
     # A default is set once; a compute is re-evaluated. The old compute used
     # now() and was recomputed whenever parent_id or vote_user changed, which
     # moved an old vote to today. The vote date must stay where it was cast.
     vote_date = fields.Datetime(default=fields.Datetime.now, store=True)
 
-    # One vote per user per restaurant, guaranteed by the database. The old
-    # code searched before creating, which is a time-of-check/time-of-use bug:
-    # two concurrent clicks both saw "no votes" and both created one.
+    # One vote per user per restaurant PER DAY, guaranteed by the database.
+    # The constraint used to be (parent_id, vote_user) — one vote per
+    # restaurant forever, which only worked because the rows were deleted
+    # every morning. With sessions that deletion is gone, so the day has to
+    # be part of the key.
     _sql_constraints = [
         ('vote_unique',
-            'UNIQUE(parent_id, vote_user)',
-            "You have already voted for this restaurant."),
+            'UNIQUE(session_id, parent_id, vote_user)',
+            "You have already voted for this restaurant today."),
     ]
 
 class LunchChoice(models.Model):
@@ -145,23 +166,19 @@ class LunchChoice(models.Model):
             "Restaurant name already exists!"),
     ]
 
-    #clear votes from all restaurants
-    @api.model
-    def clear_all_votes(self):
-        restaurants = self.search([])
-        restaurants.clear_all()
-        return {
-        'type': 'ir.actions.client',
-        'tag': 'reload'
-        }
-    
-
-    def clear_all(self):
-        self.line_ids.unlink()
-
-
     def clear_self_vote(self):
-        self.line_ids.filtered(lambda r: r.vote_user == self.env.user).unlink()
+        """Withdraw your own vote for this restaurant, today only.
+
+        Undoing your own vote on the day is reasonable and deletes nothing
+        anyone else can see. Yesterday's votes are history and stay where
+        they are — that is what the session is for.
+        """
+        session = self.env["lunch.vote.session"]._today()
+        if not session:
+            return
+        self.line_ids.filtered(
+            lambda line: line.vote_user == self.env.user and line.session_id == session
+        ).unlink()
 
 
     def valid_url(self) -> bool:
@@ -203,8 +220,17 @@ class LunchChoice(models.Model):
       
     @api.depends('line_ids')
     def _compute_voter_amount(self):
+        """Votes in today's session only.
+
+        With sessions there is a history of votes, and the number that matters
+        on the kanban card is today's. Counting every vote ever cast would
+        make yesterday's winner look unbeatable.
+        """
+        session = self.env["lunch.vote.session"]._today()
         for record in self:
-            record.voter_amount = len(record.line_ids)
+            record.voter_amount = len(
+                record.line_ids.filtered(lambda line: line.session_id == session)
+            ) if session else 0
 
     @api.depends('winner_ids')
     def _compute_highscore(self):
@@ -351,35 +377,52 @@ class LunchChoice(models.Model):
 
     @api.depends('line_ids')
     def _compute_daily_rest(self):
-        """The three restaurants with most votes today.
+        """The three restaurants with most votes in today's session.
 
         Was a stored flag set by daily_procedure(). Now derived, so it cannot
         go stale when the cron does not run.
         """
-        top = self.search([], order="voter_amount desc", limit=3)
+        session = self.env["lunch.vote.session"]._today()
+        if not session:
+            for record in self:
+                record.daily_rest = False
+            return
+        counts = {}
+        for line in session.line_ids:
+            counts[line.parent_id.id] = counts.get(line.parent_id.id, 0) + 1
+        top = sorted(counts, key=lambda rid: (-counts[rid], rid))[:3]
         for record in self:
-            record.daily_rest = record in top
+            record.daily_rest = record.id in top
 
     @api.depends('line_ids')
     def _compute_daily_winner_rest(self):
-        """True for the single restaurant with most votes (lowest id wins a tie)."""
-        restaurants = self.search([])
-        voted = restaurants.filtered(lambda r: r.line_ids)
-        winner = max(voted, key=lambda r: (len(r.line_ids), -r.id)) if voted else None
+        """True for today's leading restaurant (most votes, lowest id on a tie)."""
+        session = self.env["lunch.vote.session"]._today()
+        winner = None
+        if session:
+            counts = {}
+            for line in session.line_ids:
+                counts[line.parent_id.id] = counts.get(line.parent_id.id, 0) + 1
+            if counts:
+                winner = min(counts, key=lambda rid: (-counts[rid], rid))
         for record in self:
-            record.daily_winner_rest = record == winner
+            record.daily_winner_rest = record.id == winner
 
     def _search_daily_winner_rest(self, operator, value):
         """Non-stored fields cannot be searched without this."""
         if operator not in ("=", "!=") or not isinstance(value, bool):
             raise UserError(_("Unsupported search on Daily Winner."))
-        restaurants = self.search([])
-        voted = restaurants.filtered(lambda r: r.line_ids)
-        winner = max(voted, key=lambda r: (len(r.line_ids), -r.id)) if voted else None
-        ids = [winner.id] if winner else []
+        session = self.env["lunch.vote.session"]._today()
+        winner_ids = []
+        if session:
+            counts = {}
+            for line in session.line_ids:
+                counts[line.parent_id.id] = counts.get(line.parent_id.id, 0) + 1
+            if counts:
+                winner_ids = [min(counts, key=lambda rid: (-counts[rid], rid))]
         if (operator == "=") != value:
-            ids = restaurants.ids if not ids else [i for i in restaurants.ids if i not in ids]
-        return [("id", "in", ids)]
+            return [("id", "not in", winner_ids)] if winner_ids else []
+        return [("id", "in", winner_ids)]
 
     
     @api.model
@@ -411,18 +454,6 @@ class LunchChoice(models.Model):
             }
         else:
             raise UserError("No restaurants found")
-
-    #This method is run as a scheduled action in odoo. This method resets the daily_winner_rest and daily_rest.
-    @api.model
-    def daily_procedure(self):
-        """Start the day: clear yesterday's votes.
-
-        daily_rest and daily_winner_rest are computed now, so there is nothing
-        to reset — they follow the votes. What this does is clear the votes
-        themselves, which is what "a new day" means.
-        """
-        self.search([]).clear_all()
-
 
     @api.model
     def show_top_three(self):
@@ -458,33 +489,49 @@ class LunchChoice(models.Model):
     MAX_VOTES_PER_USER = 3
 
     def action_vote(self):
-        """Cast a vote for this restaurant.
+        """Cast a vote for this restaurant, in today's session.
 
         Was `voted`, decorated with @api.depends — but it creates records, so
         it is not a compute and Odoo never registered it as one. It worked by
         accident: the button called it directly.
 
-        The old version searched for the user's votes and then created one.
-        That is a time-of-check/time-of-use bug; the UNIQUE constraint on
-        (parent_id, vote_user) is what actually prevents a double vote. The
-        three-vote limit is enforced after the insert and rolled back, so two
-        concurrent votes cannot both slip past a count of two.
+        The UNIQUE constraint on (session_id, parent_id, vote_user) is what
+        prevents a double vote; the search below is a friendlier error, not
+        the guarantee. The three-vote limit is checked after the insert and
+        rolled back, so two concurrent votes cannot both slip past a count of
+        two.
         """
         self.ensure_one()
         user = self.env.user
 
+        session = self.env["lunch.vote.session"]._today_session()
+        if session.state != "open":
+            raise UserError(_("Today's vote is closed. No more votes can be cast."))
+
         Vote = self.env["lunch.choice.line"]
-        if Vote.search_count([("parent_id", "=", self.id), ("vote_user", "=", user.id)]):
-            raise UserError(_("You have already voted for this restaurant."))
+        if Vote.search_count([
+            ("session_id", "=", session.id),
+            ("parent_id", "=", self.id),
+            ("vote_user", "=", user.id),
+        ]):
+            raise UserError(_("You have already voted for this restaurant today."))
 
         # The created row is the proof the vote exists; keep it in the log so a
         # failed limit check can be traced to the id that was rolled back.
-        vote = Vote.create({"parent_id": self.id, "vote_user": user.id})
-        _logger.debug("Vote %s cast by %s for %s", vote.id, user.id, self.id)
+        vote = Vote.create({
+            "session_id": session.id,
+            "parent_id": self.id,
+            "vote_user": user.id,
+        })
+        _logger.debug("Vote %s cast by %s for %s in session %s",
+                      vote.id, user.id, self.id, session.id)
 
         # Count inside the same transaction as the insert. If the limit is
         # exceeded, the rollback removes the vote we just created.
-        if Vote.search_count([("vote_user", "=", user.id)]) > self.MAX_VOTES_PER_USER:
+        if Vote.search_count([
+            ("session_id", "=", session.id),
+            ("vote_user", "=", user.id),
+        ]) > self.MAX_VOTES_PER_USER:
             raise UserError(
                 _("You may vote for at most %s restaurants.") % self.MAX_VOTES_PER_USER
             )
@@ -516,68 +563,102 @@ class LunchChoice(models.Model):
     # ------------------------------------------------------------------
     # Daily tick
     # ------------------------------------------------------------------
-    # The hour boundaries live here, in one place, not in two cron rows.
-    MORNING_UNTIL_HOUR = 10      # before this: reset and pick three at random
-    LUNCH_UNTIL_HOUR = 12        # before this: name the winner
+    # Veckodagarna styr om cron ska göra något: helgen har ingen lunchröstning.
+    # Timgränserna (MORNING_UNTIL_HOUR / LUNCH_UNTIL_HOUR) togs bort
+    # 2026-11-27 — det finns ingen morgonreset längre, bara en stängning.
+    WEEKEND = (5, 6)
 
     @api.model
     def cron_tick(self):
-        """One cron entry, called daily. Decides what to do from the clock.
+        """One cron entry, called daily. Closes yesterday's open sessions.
 
-        Two separate cron rows would put 06:00 and 11:00 in XML, and a server
-        that was down at 06:00 would simply skip the reset for that day. This
-        reads the clock instead, so a late run still does the right thing.
+        There is no longer a morning reset — votes are not deleted, they stay
+        in the day's session. What is left to do is close the day: name the
+        winner and stop accepting votes.
+
+        Reading the clock instead of encoding a time in XML means a server
+        that was down at the scheduled moment still does the right thing on
+        the next run.
         """
-        now = fields.Datetime.context_timestamp(self, fields.Datetime.now())
-
-        if now.weekday() >= 5:                      # Saturday, Sunday
-            return
-
-        if now.hour < self.MORNING_UNTIL_HOUR:
-            if self._already_reset_today(now):
-                return
-            self.daily_procedure()
-        elif now.hour < self.LUNCH_UNTIL_HOUR:
-            self.daily_rest_winner()
+        today = fields.Date.context_today(self)
+        stale = self.env["lunch.vote.session"].search([
+            ("state", "=", "open"),
+            ("date", "<", today),
+        ])
+        for session in stale:
+            session.action_close()
+            _logger.info("Closed vote session %s (%s)", session.date, session.winner_id.rest_name)
 
     @api.model
-    def _already_reset_today(self, now):
-        """True when today's reset has already run.
+    def cron_watch_restaurants(self):
+        """Log new and changed restaurants to their chatter.
 
-        daily_rest is computed, so it cannot be read back as a marker. The
-        marker is the cron row's last call, which Odoo updates on every run.
+        The restaurant catalogue is maintained by hand and by `check_menus`;
+        nothing told anyone when a row appeared or an address changed. A
+        message on the record is where someone looking at that restaurant will
+        find it, and it builds a history per row rather than one running feed.
+
+        TWO MARKERS, and they are not the same kind of thing:
+
+        - `..._max_id` — the highest restaurant id seen. New rows have a
+          higher id, and an id is exact. A timestamp is not: Odoo's
+          `Datetime.now()` truncates to whole seconds, so a row created in the
+          same second as the previous run would be counted as new forever.
+        - `..._since` — the write timestamp of the previous run, used for
+          changes. A change needs a time, and a second of slack there is
+          harmless: a row written in the same second is logged once more.
+
+        The first run only sets the markers: logging the whole catalogue as
+        "new" on install would be noise, not news.
         """
-        cron = self.env.ref("hr_lunch.ir_cron_lunch_tick", raise_if_not_found=False)
-        if not cron or not cron.lastcall:
-            return False
-        last = fields.Datetime.context_timestamp(self, cron.lastcall)
-        return last.date() == now.date()
+        params = self.env["ir.config_parameter"].sudo()
+        key_id = "hr_lunch.restaurant_watch_max_id"
+        key_since = "hr_lunch.restaurant_watch_since"
+        max_id = params.get_param(key_id)
+        since = params.get_param(key_since)
+        now = fields.Datetime.now()
 
-    #This method can either be run as an menu button or scheduled action.
+        if not max_id or not since:
+            params.set_param(key_id, self.search([], order="id desc", limit=1).id or 0)
+            params.set_param(key_since, fields.Datetime.to_string(now))
+            _logger.info("Restaurant watch: first run, markers set")
+            return {"new": 0, "changed": 0}
+
+        created = self.search([("id", ">", int(max_id))])
+        changed = self.search([
+            ("write_date", ">", since),
+            ("id", "<=", int(max_id)),
+        ])
+
+        for restaurant in created:
+            restaurant.message_post(
+                body=_("New restaurant added to the lunch catalogue."),
+                subtype_xmlid="mail.mt_note",
+            )
+        for restaurant in changed:
+            restaurant.message_post(
+                body=_("Restaurant updated."),
+                subtype_xmlid="mail.mt_note",
+            )
+
+        params.set_param(key_id, max(created.ids, default=int(max_id)))
+        params.set_param(key_since, fields.Datetime.to_string(now))
+        _logger.info(
+            "Restaurant watch: %(new)s new, %(changed)s changed",
+            {"new": len(created), "changed": len(changed)},
+        )
+        return {"new": len(created), "changed": len(changed)}
+
     @api.model
     def daily_rest_winner(self):
-        """Name today's winner and write it to the history.
+        """Close today's session and name the winner. Manual trigger.
 
-        Two bugs in the original:
-        - It returned before calling add_to_winner_history(), so the history
-          was only written when there was NO winner. That is why the table was
-          empty, not because the feature was new.
-        - highscore was incremented by hand (+= 1) on a readonly field. It is
-          now computed from the history, so the two cannot disagree.
+        The cron does this for past days; a button does it for today when the
+        office wants to stop voting early. Both go through
+        `lunch.vote.session.action_close()` — one code path.
         """
-        restaurants = self.search([])
-        if not restaurants:
-            return
-
-        # daily_winner_rest is computed from the votes now, so there is no flag
-        # to set. Deterministic tie-break: most votes, then the lowest id.
-        # Without it the winner depended on database order, which is not stable.
-        voted = restaurants.filtered(lambda r: r.line_ids)
-        if not voted:
-            return
-        winner = max(voted, key=lambda r: (len(r.line_ids), -r.id))
-
-        self.add_to_winner_history(winner)
+        session = self.env["lunch.vote.session"]._today_session()
+        session.action_close()
         return {"type": "ir.actions.client", "tag": "reload"}
 
     @api.depends('daily_winner_rest')
@@ -615,24 +696,4 @@ class LunchChoice(models.Model):
         self.ensure_one()
         self.env["lunch.visit"].rate(self, rating)
         return {"type": "ir.actions.client", "tag": "reload"}
-
-
-    @api.model
-    def add_to_winner_history(self, winner=None):
-        """Write today's winner to the history.
-
-        Was decorated with @api.depends but is not a compute — it creates
-        records. It also looped over search([]) instead of working on the
-        winner, so calling it on a recordset of 47 restaurants with one winner
-        would have written 47 history rows for the same winner.
-        """
-        if winner is None:
-            winner = self._todays_winner()
-        if winner:
-            self.env["lunch.choice.winner.history"].create({"winner_id": winner.id})
-
-    @api.model
-    def _todays_winner(self):
-        voted = self.search([]).filtered(lambda r: r.line_ids)
-        return max(voted, key=lambda r: (len(r.line_ids), -r.id)) if voted else None
 

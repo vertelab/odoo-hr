@@ -1,5 +1,6 @@
 from . import lunch_geo
 from . import lunch_cuisine
+from . import lunch_vote_session
 from . import lunch_choice
 from . import lunch_choice_tag
 from . import lunch_choice_order

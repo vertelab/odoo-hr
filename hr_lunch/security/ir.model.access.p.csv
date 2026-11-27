@@ -2,6 +2,8 @@ id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
 access_lunch_choice,access_lunch_choice,model_lunch_choice,base.group_user,1,1,1,0
 access_lunch_choice_system,access_lunch_choice_system,model_lunch_choice,base.group_system,1,1,1,1
 access_lunch_choice_line,access_lunch_choice_line,model_lunch_choice_line,base.group_user,1,1,1,1
+access_lunch_vote_session,access_lunch_vote_session,model_lunch_vote_session,base.group_user,1,1,1,0
+access_lunch_vote_session_system,access_lunch_vote_session_system,model_lunch_vote_session,base.group_system,1,1,1,1
 access_lunch_choice_tag,access_lunch_choice_tag,model_lunch_tag,base.group_user,1,1,1,0
 access_lunch_choice_tag_system,access_lunch_choice_tag_system,model_lunch_tag,base.group_system,1,1,1,1
 access_lunch_choice_winner_history,access_lunch_choice_winner_history,model_lunch_choice_winner_history,base.group_user,1,1,1,1

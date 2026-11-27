@@ -11,10 +11,23 @@
 
              active=False: a customer turns the automation on deliberately. -->
         <record id="ir_cron_lunch_tick" model="ir.cron">
-            <field name="name">Lunch: daily tick</field>
+            <field name="name">Lunch: close yesterday's vote</field>
             <field name="model_id" ref="model_lunch_choice"/>
             <field name="state">code</field>
             <field name="code">model.cron_tick()</field>
+            <field name="interval_number">1</field>
+            <field name="interval_type">days</field>
+            <field name="active" eval="False"/>
+        </record>
+
+        <!-- Nya och ändrade restauranger loggas till chattret. Markören är
+             ir.config_parameter, så första körningen sätter bara markören
+             och loggar inget. active=False: en kund slår på den medvetet. -->
+        <record id="ir_cron_lunch_watch_restaurants" model="ir.cron">
+            <field name="name">Lunch: watch restaurants</field>
+            <field name="model_id" ref="model_lunch_choice"/>
+            <field name="state">code</field>
+            <field name="code">model.cron_watch_restaurants()</field>
             <field name="interval_number">1</field>
             <field name="interval_type">days</field>
             <field name="active" eval="False"/>

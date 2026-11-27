@@ -1,0 +1,106 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+
+    <record id="lunch_vote_session_action" model="ir.actions.act_window">
+        <field name="name">Vote sessions</field>
+        <field name="res_model">lunch.vote.session</field>
+        <field name="view_mode">list,form</field>
+        <field name="context">{'search_default_group_month': 1}</field>
+    </record>
+
+    <record id="lunch_vote_session_list" model="ir.ui.view">
+        <field name="name">lunch.vote.session.list</field>
+        <field name="model">lunch.vote.session</field>
+        <field name="arch" type="xml">
+            <list string="Vote sessions"
+                  decoration-success="state == 'open'">
+                <field name="date"/>
+                <field name="state" widget="badge"
+                       decoration-success="state == 'open'"
+                       decoration-info="state == 'closed'"/>
+                <field name="winner_id"/>
+                <field name="vote_count" sum="Votes"/>
+                <field name="restaurant_count"/>
+                <field name="closed_at" optional="hide"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="lunch_vote_session_form" model="ir.ui.view">
+        <field name="name">lunch.vote.session.form</field>
+        <field name="model">lunch.vote.session</field>
+        <field name="arch" type="xml">
+            <form string="Vote session">
+                <header>
+                    <button name="action_close" type="object"
+                            string="Close vote" icon="fa-lock"
+                            class="btn-primary"
+                            invisible="state == 'closed'"/>
+                    <button name="action_reopen" type="object"
+                            string="Reopen" icon="fa-unlock"
+                            invisible="state == 'open'"
+                            confirm="Reopening deletes the winner history for this day. Continue?"/>
+                    <field name="state" widget="statusbar"/>
+                </header>
+                <sheet>
+                    <div class="oe_title">
+                        <h1><field name="date"/></h1>
+                    </div>
+                    <group>
+                        <group string="Result">
+                            <field name="winner_id" readonly="1"/>
+                            <field name="closed_at" readonly="1"/>
+                        </group>
+                        <group string="Counts">
+                            <field name="vote_count"/>
+                            <field name="restaurant_count"/>
+                        </group>
+                    </group>
+                    <notebook>
+                        <page string="Votes" name="votes">
+                            <field name="line_ids" readonly="1">
+                                <list>
+                                    <field name="parent_id"/>
+                                    <field name="vote_user"/>
+                                    <field name="vote_date"/>
+                                </list>
+                            </field>
+                        </page>
+                    </notebook>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="lunch_vote_session_search" model="ir.ui.view">
+        <field name="name">lunch.vote.session.search</field>
+        <field name="model">lunch.vote.session</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="date"/>
+                <field name="winner_id"/>
+                <filter name="open" string="Open" domain="[('state','=','open')]"/>
+                <filter name="closed" string="Closed" domain="[('state','=','closed')]"/>
+                <separator/>
+                <filter name="this_week" string="This week" date="date"/>
+                <group expand="0" string="Group By">
+                    <filter name="group_month" string="Month"
+                            context="{'group_by': 'date:month'}"/>
+                    <filter name="group_winner" string="Winner"
+                            context="{'group_by': 'winner_id'}"/>
+                    <filter name="group_state" string="State"
+                            context="{'group_by': 'state'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <menuitem
+        id="lunch_vote_session_menu"
+        name="Vote sessions"
+        parent="options_menu"
+        action="lunch_vote_session_action"
+        sequence="9"
+    />
+
+</odoo>
