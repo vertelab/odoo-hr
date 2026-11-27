@@ -50,8 +50,14 @@ class LunchChoiceLine(models.Model):
 class LunchChoice(models.Model):
     _name = "lunch.choice"
     _description = "Lets you vote for restaurants"
+    # Chatter: a restaurant's history (why it won, who suggested it, what was
+    # said about it) had nowhere to live. mail.thread gives it a log without
+    # adding a field that only this module would read. mail.activity.mixin
+    # adds "schedule an activity", which is what turns "we should try this
+    # one" into something that actually happens.
+    _inherit = ["mail.thread", "mail.activity.mixin"]
 
-    rest_name = fields.Char(string="Name of restaurant")
+    rest_name = fields.Char(string="Name of restaurant", tracking=True)
     link_to_menu = fields.Char(string="Url to menu")
     show_vote_button = fields.Boolean(compute="_compute_show_vote_button")
     show_clear_button = fields.Boolean(compute="_compute_show_clear_button")
