@@ -51,4 +51,47 @@
         <field name="skill_type_id" ref="skill_type_restaurant"/>
     </record>
 
+
+    <!-- ================================================================
+         Personalgrupper för restaurang.
+
+         Dessa fyra är branschord och hör inte i basmodulen: en byggfirma har
+         ingen "serveringsansvarig". Basen (document_ack) seedar bara
+         all_staff och management, som betyder samma sak i varje verksamhet.
+
+         Rollerna flyttades hit 2026-11-29. De låg tidigare i
+         law.ack.role och sedan i document.ack.role; migreringen i
+         law_acknowledgement 18.0.3.0.0 matchade på code, så inga dubbletter
+         uppstod. noupdate="1" — de är data, inte konfiguration, och ska inte
+         skrivas över vid uppgradering.
+         ================================================================ -->
+
+    <record id="role_serving_manager" model="document.ack.role">
+        <field name="name">Serveringsansvarig</field>
+        <field name="code">serving_manager</field>
+        <field name="sequence">20</field>
+        <field name="description">Alkohollag 8 kap. 18 §: fyllt 20 år, närvarande hela serveringstiden, anmäld till kommunen. Kunskapsprov enligt 8 kap. 12 § och alkoholförordningen 15 §. Den enda grupp lagen kräver ett formellt prov av.</field>
+    </record>
+
+    <record id="role_order" model="document.ack.role">
+        <field name="name">Ordningsansvarig</field>
+        <field name="code">order</field>
+        <field name="sequence">30</field>
+        <field name="description">Alkohollag 3 kap. 5, 7 och 8 §§ samt 8 kap. 20 §: ordning och nykterhet, 18-årsgräns vid servering, förvissa sig om åldern, måttfullhet. Ordningslag 3 kap. 18 § om intag och förvaring.</field>
+    </record>
+
+    <record id="role_own_control" model="document.ack.role">
+        <field name="name">Egenkontrollansvarig</field>
+        <field name="code">own_control</field>
+        <field name="sequence">40</field>
+        <field name="description">EG 852/2004 art. 5 och livsmedelslag 19 § 4: skriva, följa och revidera egenkontrollprogrammet. Livsmedelslag 30 a § ger sanktionsavgift 1 000-100 000 kr vid brister i journalföring, med strikt ansvar enligt 30 b §.</field>
+    </record>
+
+    <record id="role_fire" model="document.ack.role">
+        <field name="name">Brandskyddsansvarig</field>
+        <field name="code">fire</field>
+        <field name="sequence">50</field>
+        <field name="description">LSO 2 kap. 2 §: skälig omfattning av släckutrustning och förebyggande arbete (SBA). LSO 3 kap. 4 §: imkanaler i restauranger sotas av kommunen. Alkohollag 8 kap. 16 § kräver brandsäker lokal för serveringstillstånd.</field>
+    </record>
+
 </odoo>
