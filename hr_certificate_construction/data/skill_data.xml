@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+
+    <!-- ================================================================
+         Construction certifications.
+
+         Bas-P and Bas-U are separate on purpose. AFS 2023:3 2 kap. 9 §
+         makes the client appoint both, and 2 kap. 11 § makes the client
+         able to prove each one's qualifications. One person may hold both,
+         but the proof is per appointment.
+
+         Fallskydd is separate because it carries its own sanction under
+         AFS 2023:13 70 §.
+         ================================================================ -->
+
+    <record id="skill_type_construction" model="hr.skill.type">
+        <field name="is_certification" eval="True"/>
+        <field name="name">Byggcertifiering</field>
+    </record>
+
+    <record id="skill_level_certified" model="hr.skill.level">
+        <field name="name">Certifierad</field>
+        <field name="skill_type_id" ref="skill_type_construction"/>
+        <field name="level_progress">100</field>
+        <field name="default_level" eval="True"/>
+    </record>
+
+    <!-- AFS 2023:3 2 kap. 9 § andra stycket. Lämplig = utbildning,
+         kompetens och erfarenhet i förhållande till projektets storlek,
+         komplexitet och risknivå. Ingen fast giltighetstid i lagen, men
+         branschen förnyar vart femte år. -->
+    <record id="skill_bas_p" model="hr.skill">
+        <field name="name">Bas-P — byggarbetsmiljösamordnare projektering</field>
+        <field name="skill_type_id" ref="skill_type_construction"/>
+    </record>
+
+    <!-- AFS 2023:3 2 kap. 9 §. Utförandet. -->
+    <record id="skill_bas_u" model="hr.skill">
+        <field name="name">Bas-U — byggarbetsmiljösamordnare utförande</field>
+        <field name="skill_type_id" ref="skill_type_construction"/>
+    </record>
+
+    <!-- AML 6 kap. 2 §: skyddsombud krävs från 5 anställda.
+         AFS 2023:3 4 kap. 8 §: Bas-U ska organisera gemensam
+         skyddsverksamhet med entreprenörernas skyddsombud. -->
+    <record id="skill_skyddsombud" model="hr.skill">
+        <field name="name">Skyddsombud</field>
+        <field name="skill_type_id" ref="skill_type_construction"/>
+    </record>
+
+    <!-- Lag (2010:1011) om brandfarliga och explosiva varor.
+         Heta arbeten kräver tillstånd och brandvakt. Certifikatet har
+         femårig giltighet enligt branschordningen. -->
+    <record id="skill_heta_arbeten" model="hr.skill">
+        <field name="name">Heta arbeten</field>
+        <field name="skill_type_id" ref="skill_type_construction"/>
+    </record>
+
+    <!-- AFS 2023:13 60-69 §. Fallskydd vid 2 m eller mer.
+         Sanktionsavgift enligt 70 §: 40 000-400 000 kr.
+         Personligt fallskydd ska enligt 63 § kombineras enligt
+         bruksanvisningen — utbildning i systemet, inte bara selen. -->
+    <record id="skill_fallskydd" model="hr.skill">
+        <field name="name">Fallskydd</field>
+        <field name="skill_type_id" ref="skill_type_construction"/>
+    </record>
+
+    <!-- Branschkrav, inte lagkrav: ID06 är byggbranschens
+         identitets- och närvarosystem. Krävs i praktiken för tillträde
+         till byggarbetsplatser och vid utstationering enligt
+         lag (1999:678). -->
+    <record id="skill_id06" model="hr.skill">
+        <field name="name">ID06</field>
+        <field name="skill_type_id" ref="skill_type_construction"/>
+    </record>
+
+</odoo>
