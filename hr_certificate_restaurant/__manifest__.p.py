@@ -66,7 +66,9 @@ HR: Certificates — Restaurant
     'repository': 'https://github.com/vertelab/odoo-hr',
     'depends': [
         'hr_skills_certificate',
+        'document_ack',
     ],
+    'post_init_hook': 'post_init_hook',
     'data': [
         'security/ir.model.access.csv',
         'data/skill_data.xml',
