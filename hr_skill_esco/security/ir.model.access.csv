@@ -1,0 +1,3 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_hr_skill_esco_import_hr,hr.skill.esco.import.hr,model_hr_skill_esco_import,hr.group_hr_manager,1,1,1,1
+access_hr_skill_esco_lookup_hr,hr.skill.esco.lookup.hr,model_hr_skill_esco_lookup,hr.group_hr_manager,1,1,1,1

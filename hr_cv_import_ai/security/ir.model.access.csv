@@ -1,0 +1,6 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_hr_cv_parse_job_hr,hr.cv.parse.job.hr,model_hr_cv_parse_job,hr.group_hr_user,1,1,1,1
+access_hr_cv_parse_job_manager,hr.cv.parse.job.manager,model_hr_cv_parse_job,hr.group_hr_manager,1,1,1,1
+access_hr_cv_proposal_hr,hr.cv.proposal.hr,model_hr_cv_proposal,hr.group_hr_user,1,1,1,1
+access_hr_cv_proposal_manager,hr.cv.proposal.manager,model_hr_cv_proposal,hr.group_hr_manager,1,1,1,1
+access_hr_cv_upload_wizard_hr,hr.cv.upload.wizard.hr,model_hr_cv_upload_wizard,hr.group_hr_user,1,1,1,1

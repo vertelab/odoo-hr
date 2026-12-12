@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Svenska CV-typer — seed.
+
+    noupdate="1": seed är utgångspunkt, inte sanning. En kund som döper om
+    "Uppdrag" till "Konsultuppdrag" eller ändrar sequence ska inte få det
+    överskrivet vid uppgradering.
+
+    Idempotens: varje record har ett fast xmlid, så Odoo skapar den en gång
+    och hoppar över den vid omkörning. Vi söker dessutom INTE på namn och
+    skapar nya poster — det skulle krocka med kundens egen "Utbildning" och
+    ge dubbletter.
+
+    De engelska standardtyperna (Experience, Education, Social Media) från
+    hr_skills rörs inte. De refereras av befintliga hr.resume.line-poster
+    (bl.a. den rad hr_skills skapar automatiskt när en anställd skapas).
+
+    sequence: svensk CV-konvention — anställning och utbildning högst.
+    hr.skill.type/level används inte här; endast typer.
+-->
+<odoo>
+    <data noupdate="1">
+
+        <record id="resume_type_employment" model="hr.resume.line.type">
+            <field name="name">Anställning</field>
+            <field name="sequence">1</field>
+            <field name="is_education" eval="False"/>
+        </record>
+
+        <record id="resume_type_education" model="hr.resume.line.type">
+            <field name="name">Utbildning</field>
+            <field name="sequence">2</field>
+            <field name="is_education" eval="True"/>
+        </record>
+
+        <record id="resume_type_certification" model="hr.resume.line.type">
+            <field name="name">Certifiering</field>
+            <field name="sequence">3</field>
+            <field name="is_education" eval="False"/>
+        </record>
+
+        <record id="resume_type_course" model="hr.resume.line.type">
+            <field name="name">Kurs</field>
+            <field name="sequence">4</field>
+            <field name="is_education" eval="False"/>
+        </record>
+
+        <record id="resume_type_assignment" model="hr.resume.line.type">
+            <field name="name">Uppdrag</field>
+            <field name="sequence">5</field>
+            <field name="is_education" eval="False"/>
+        </record>
+
+        <record id="resume_type_volunteer" model="hr.resume.line.type">
+            <field name="name">Ideellt arbete</field>
+            <field name="sequence">6</field>
+            <field name="is_education" eval="False"/>
+        </record>
+
+        <record id="resume_type_publication" model="hr.resume.line.type">
+            <field name="name">Publikationer</field>
+            <field name="sequence">7</field>
+            <field name="is_education" eval="False"/>
+        </record>
+
+    </data>
+</odoo>

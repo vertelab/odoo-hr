@@ -1,0 +1,108 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+
+    <!-- ── ESCO import ──────────────────────────────────────────────── -->
+    <record id="hr_skill_esco_import_view_list" model="ir.ui.view">
+        <field name="name">hr.skill.esco.import.list</field>
+        <field name="model">hr.skill.esco.import</field>
+        <field name="arch" type="xml">
+            <list>
+                <field name="create_date" string="Körd"/>
+                <field name="esco_version"/>
+                <field name="skill_type_id"/>
+                <field name="created_count"/>
+                <field name="updated_count"/>
+                <field name="skipped_count"/>
+                <field name="state" widget="badge"
+                       decoration-success="state == 'done'"
+                       decoration-danger="state == 'failed'"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="hr_skill_esco_import_view_form" model="ir.ui.view">
+        <field name="name">hr.skill.esco.import.form</field>
+        <field name="model">hr.skill.esco.import</field>
+        <field name="arch" type="xml">
+            <form string="ESCO-import">
+                <header>
+                    <button name="action_import" type="object"
+                            string="Importera" class="btn-primary"
+                            invisible="state != 'draft'"/>
+                    <field name="state" widget="statusbar"/>
+                </header>
+                <sheet>
+                    <group>
+                        <group>
+                            <field name="esco_version"/>
+                            <field name="skill_type_id"
+                                   readonly="state != 'draft'"/>
+                            <field name="filename" invisible="1"/>
+                            <field name="data_file" filename="filename"
+                                   readonly="state != 'draft'"/>
+                        </group>
+                        <group>
+                            <field name="created_count"/>
+                            <field name="updated_count"/>
+                            <field name="skipped_count"/>
+                        </group>
+                    </group>
+                    <div class="alert alert-danger" role="alert"
+                         invisible="state != 'failed'">
+                        <field name="error_message" nolabel="1"/>
+                    </div>
+                    <div class="alert alert-info" role="alert">
+                        Importen är idempotent: koden är nyckeln, så en
+                        omkörning uppdaterar i stället för att dubblera.
+                        Hela filen importeras i en transaktion — vid fel
+                        lämnas katalogen orörd. Ingenting raderas.
+                    </div>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="hr_skill_esco_import_action" model="ir.actions.act_window">
+        <field name="name">ESCO-import</field>
+        <field name="res_model">hr.skill.esco.import</field>
+        <field name="view_mode">list,form</field>
+    </record>
+
+    <!-- ── Lookup wizard ────────────────────────────────────────────── -->
+    <record id="hr_skill_esco_lookup_view_form" model="ir.ui.view">
+        <field name="name">hr.skill.esco.lookup.form</field>
+        <field name="model">hr.skill.esco.lookup</field>
+        <field name="arch" type="xml">
+            <form string="Koppla ESCO-kod">
+                <group>
+                    <field name="skill_id" readonly="1"/>
+                    <field name="candidate_skill_id"
+                           options="{'no_create': True, 'no_open': True}"/>
+                </group>
+                <footer>
+                    <button name="action_attach" type="object"
+                            string="Koppla" class="btn-primary"/>
+                    <button string="Avbryt" special="cancel"
+                            class="btn-secondary"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+
+    <record id="hr_skill_esco_lookup_action" model="ir.actions.act_window">
+        <field name="name">Koppla ESCO-kod</field>
+        <field name="res_model">hr.skill.esco.lookup</field>
+        <field name="view_mode">form</field>
+        <field name="target">new</field>
+        <field name="binding_model_id" ref="hr_skills.model_hr_skill"/>
+        <field name="binding_view_types">form,list</field>
+    </record>
+
+    <!-- ── Menu ─────────────────────────────────────────────────────── -->
+    <menuitem id="menu_hr_skill_esco_import"
+              name="ESCO-import"
+              parent="hr_skills.menu_human_resources_configuration_resume"
+              action="hr_skill_esco_import_action"
+              sequence="20"/>
+
+</odoo>

@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+
+    <!-- "Skriv ut CV" on the employee form.
+
+         The button is a server action of type report, not a Python method:
+         it needs no logic, and a report action respects the user's
+         language and paper format without us re-implementing the PDF
+         call.
+
+         Anchored inside <header> rather than on a sibling button: hr
+         already puts "Launch Plan" there, and another module may put a
+         third. Anchoring on a button that someone else owns is how views
+         break when that module is not installed.
+         ================================================================ -->
+    <record id="hr_employee_view_form_cv_button" model="ir.ui.view">
+        <field name="name">hr.employee.view.form.cv.button</field>
+        <field name="model">hr.employee</field>
+        <field name="inherit_id" ref="hr.view_employee_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//header" position="inside">
+                <button name="%(hr_cv_report.action_report_employee_cv)d"
+                        string="Skriv ut CV"
+                        type="action"
+                        groups="hr.group_hr_user"
+                        class="btn-secondary"/>
+            </xpath>
+        </field>
+    </record>
+
+</odoo>

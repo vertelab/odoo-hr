@@ -6,7 +6,7 @@
 
 {
     'name': 'HR: Employee Evaluations (Medarbetarsamtal)',
-    'version': '1.0.0',
+    'version': '18.0.1.1.0',
     'summary': 'Periodic employee evaluations with self-evaluation, goals, and skills assessment.',
     'category': 'Human Resources/Appraisals',
     'description': '''
@@ -18,6 +18,7 @@ Employee Evaluations (Medarbetarsamtal)
     - Self-evaluation before the meeting
     - Goal management with SMART/OKR support
     - Skills assessment linked to ESCO taxonomy
+    - Assessed level compared with the registered CV level (hr.employee.skill)
     - 360-degree feedback
     - Swedish standard templates (medarbetarsamtal, lönesamtal, utvecklingssamtal, provanställning)
     - Integration with systematic work environment (mgmtsystem_sam)

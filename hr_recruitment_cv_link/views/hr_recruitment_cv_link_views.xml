@@ -1,0 +1,201 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+
+    <!-- ── Candidate: CV block ────────────────────────────────────────
+         The candidate form is where a recruiter looks at a person. The CV
+         lines live in their own page so a candidate with twenty entries
+         does not push the contact details off screen.
+         ================================================================ -->
+    <record id="hr_candidate_view_form_cv" model="ir.ui.view">
+        <field name="name">hr.candidate.view.form.cv</field>
+        <field name="model">hr.candidate</field>
+        <field name="inherit_id" ref="hr_recruitment.hr_candidate_view_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//notebook" position="inside">
+                <page string="CV" name="cv">
+                    <group>
+                        <group>
+                            <field name="cv_resume_line_count"/>
+                            <field name="cv_skill_count"/>
+                        </group>
+                        <group>
+                            <field name="cv_structured"/>
+                        </group>
+                    </group>
+                    <field name="cv_resume_line_ids">
+                        <list editable="bottom">
+                            <field name="line_type_id"/>
+                            <field name="name"/>
+                            <field name="date_start"/>
+                            <field name="date_end"/>
+                            <field name="description"/>
+                        </list>
+                    </field>
+                </page>
+            </xpath>
+            <xpath expr="//header" position="inside">
+                <button name="action_transfer_cv_to_employee" type="object"
+                        string="Överför CV till anställd"
+                        invisible="not cv_structured"
+                        groups="hr_recruitment.group_hr_recruitment_user"/>
+            </xpath>
+        </field>
+    </record>
+
+    <!-- ── Transfer wizard ──────────────────────────────────────────── -->
+    <record id="hr_cv_transfer_wizard_view_form" model="ir.ui.view">
+        <field name="name">hr.cv.transfer.wizard.form</field>
+        <field name="model">hr.cv.transfer.wizard</field>
+        <field name="arch" type="xml">
+            <form string="Överför CV">
+                <group>
+                    <field name="candidate_id" readonly="1"/>
+                    <field name="employee_id" readonly="1"/>
+                    <field name="resume_line_count"/>
+                    <field name="skill_count"/>
+                    <field name="attachment_count"/>
+                </group>
+                <div class="alert alert-info" role="alert">
+                    Poster som redan finns på den anställda hoppas över —
+                    överföringen kan köras flera gånger utan dubbletter.
+                </div>
+                <footer>
+                    <button name="action_transfer" type="object"
+                            string="Överför" class="btn-primary"
+                            invisible="not employee_id"/>
+                    <button name="action_parse_and_transfer" type="object"
+                            string="Tolka bilaga först"
+                            class="btn-secondary"
+                            invisible="attachment_count == 0 or resume_line_count &gt; 0"/>
+                    <button string="Avbryt" special="cancel"
+                            class="btn-secondary"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+
+    <record id="action_transfer_cv_wizard" model="ir.actions.act_window">
+        <field name="name">Överför CV</field>
+        <field name="res_model">hr.cv.transfer.wizard</field>
+        <field name="view_mode">form</field>
+        <field name="target">new</field>
+    </record>
+
+    <!-- ── Talent pool ──────────────────────────────────────────────── -->
+    <record id="hr_talent_pool_entry_view_list" model="ir.ui.view">
+        <field name="name">hr.talent.pool.entry.list</field>
+        <field name="model">hr.talent.pool.entry</field>
+        <field name="arch" type="xml">
+            <list decoration-danger="not_contactable"
+                  decoration-warning="consent_expiry and consent_expiry &lt;= (context_today() + relativedelta(days=30)).strftime('%Y-%m-%d')">
+                <field name="name"/>
+                <field name="partner_id" optional="show"/>
+                <field name="consent_date"/>
+                <field name="consent_expiry"/>
+                <field name="not_contactable"/>
+                <field name="last_contact_date"/>
+                <field name="contact_count"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="hr_talent_pool_entry_view_search" model="ir.ui.view">
+        <field name="name">hr.talent.pool.entry.search</field>
+        <field name="model">hr.talent.pool.entry</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="name"/>
+                <field name="candidate_id"/>
+                <filter name="contactable" string="Kontaktbara"
+                        domain="[('not_contactable', '=', False), ('consent', '=', True)]"/>
+                <filter name="expiring" string="Samtycke går ut inom 30 dagar"
+                        domain="[('consent_expiry', '!=', False),
+                                 ('consent_expiry', '&lt;=', (context_today() + relativedelta(days=30)).strftime('%Y-%m-%d'))]"/>
+                <separator/>
+                <filter name="skill" string="Färdighet"
+                        context="{'group_by': 'candidate_id'}"/>
+                <filter name="archived" string="Arkiverade"
+                        domain="[('active', '=', False)]"/>
+            </search>
+        </field>
+    </record>
+
+    <record id="hr_talent_pool_entry_view_form" model="ir.ui.view">
+        <field name="name">hr.talent.pool.entry.form</field>
+        <field name="model">hr.talent.pool.entry</field>
+        <field name="arch" type="xml">
+            <form string="Talangpool">
+                <header>
+                    <button name="action_withdraw_consent" type="object"
+                            string="Samtycke återkallat — radera"
+                            class="btn-danger"
+                            confirm="Detta raderar posten. Kandidaten har återkallat sitt samtycke. Fortsätta?"/>
+                    <button name="action_mark_not_contactable" type="object"
+                            string="Ej kontaktbar"
+                            invisible="not_contactable"/>
+                    <button name="action_log_contact" type="object"
+                            string="Logga kontakt"/>
+                    <button name="action_erase" type="object"
+                            string="Radera allt (rätt till radering)"
+                            class="btn-danger"
+                            confirm="Detta raderar kandidaten, CV och kontaktuppgifter. Fortsätta?"/>
+                </header>
+                <sheet>
+                    <div class="oe_title">
+                        <h1><field name="name" readonly="1"/></h1>
+                    </div>
+                    <group>
+                        <group string="Samtycke">
+                            <field name="consent"/>
+                            <field name="consent_date"/>
+                            <field name="consent_scope"/>
+                            <field name="consent_expiry"/>
+                        </group>
+                        <group string="Kontakt">
+                            <field name="partner_id" readonly="1"/>
+                            <field name="not_contactable"/>
+                            <field name="last_contact_date"/>
+                            <field name="contact_count"/>
+                        </group>
+                    </group>
+                    <group>
+                        <field name="candidate_id" readonly="1"/>
+                    </group>
+                    <field name="note"/>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="hr_talent_pool_entry_action" model="ir.actions.act_window">
+        <field name="name">Talangpool</field>
+        <field name="res_model">hr.talent.pool.entry</field>
+        <field name="view_mode">list,form</field>
+    </record>
+
+    <menuitem id="menu_hr_talent_pool"
+              name="Talangpool"
+              parent="hr_recruitment.menu_hr_recruitment_root"
+              action="hr_talent_pool_entry_action"
+              sequence="90"/>
+
+    <!-- ── Job: talent pool match count ─────────────────────────────── -->
+    <record id="hr_job_view_form_talent_pool" model="ir.ui.view">
+        <field name="name">hr.job.view.form.talent.pool</field>
+        <field name="model">hr.job</field>
+        <field name="inherit_id" ref="hr.view_hr_job_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//div[@name='button_box']" position="inside">
+                <button name="action_open_talent_pool_matches"
+                        type="object"
+                        class="oe_stat_button"
+                        icon="fa-users"
+                        invisible="not talent_pool_match_count">
+                    <field name="talent_pool_match_count" widget="statinfo"
+                           string="Talangpool"/>
+                </button>
+            </xpath>
+        </field>
+    </record>
+
+</odoo>

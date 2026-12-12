@@ -1,0 +1,6 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_hr_candidate_resume_line_recruiter,hr.candidate.resume.line.recruiter,model_hr_candidate_resume_line,hr_recruitment.group_hr_recruitment_user,1,1,1,1
+access_hr_candidate_resume_line_manager,hr.candidate.resume.line.manager,model_hr_candidate_resume_line,hr_recruitment.group_hr_recruitment_manager,1,1,1,1
+access_hr_talent_pool_entry_recruiter,hr.talent.pool.entry.recruiter,model_hr_talent_pool_entry,hr_recruitment.group_hr_recruitment_user,1,1,1,1
+access_hr_talent_pool_entry_manager,hr.talent.pool.entry.manager,model_hr_talent_pool_entry,hr_recruitment.group_hr_recruitment_manager,1,1,1,1
+access_hr_cv_transfer_wizard_recruiter,hr.cv.transfer.wizard.recruiter,model_hr_cv_transfer_wizard,hr_recruitment.group_hr_recruitment_user,1,1,1,1

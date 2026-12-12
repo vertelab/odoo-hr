@@ -1,0 +1,121 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+
+    <!-- The report template.
+
+         Deliberately plain: a CV is read by a human, often on paper, and
+         printed by a recruiter who does not control the printer. No
+         background colours, no side panel — those cost ink and break on
+         black-and-white printing.
+
+         Empty sections are OMITTED, not rendered with an empty heading.
+         A CV with "Utbildning" followed by nothing reads as a data error,
+         not as a CV.
+
+         "nuvarande" replaces an empty date_end. hr_skills prints the
+         English word "Present"; a Swedish CV says "nuvarande".
+         ================================================================ -->
+    <template id="report_employee_cv_document">
+        <t t-call="web.external_layout">
+            <div class="page">
+                <div class="row mb-4" name="cv_header">
+                    <div class="col-8">
+                        <h2 class="mb-0">
+                            <span t-field="o.name"/>
+                        </h2>
+                        <div t-if="o.job_title or o.job_id" class="text-muted">
+                            <span t-field="o.job_title"
+                                  t-if="o.job_title"/>
+                            <span t-if="not o.job_title"
+                                  t-field="o.job_id.name"/>
+                        </div>
+                        <div t-if="o.department_id" class="text-muted">
+                            <span t-field="o.department_id.name"/>
+                        </div>
+                    </div>
+                    <div class="col-4 text-end" name="cv_contact">
+                        <div t-if="o.work_email">
+                            <span t-field="o.work_email"/>
+                        </div>
+                        <div t-if="o.work_phone">
+                            <span t-field="o.work_phone"/>
+                        </div>
+                        <div t-if="not o.work_email and not o.work_phone
+                                   and o.private_email">
+                            <span t-field="o.private_email"/>
+                        </div>
+                    </div>
+                </div>
+
+                <div t-if="is_empty[o]" class="alert alert-info"
+                     name="cv_empty">
+                    <p class="mb-0">CV:t är tomt — inga erfarenheter och
+                        inga registrerade färdigheter.</p>
+                </div>
+
+                <!-- Resume lines, grouped by type -->
+                <t t-foreach="resume_groups[o]" t-as="group"
+                   name="cv_resume_group">
+                    <div class="mb-4">
+                        <h3 class="border-bottom pb-1">
+                            <span t-out="group['name'] or 'Övrigt'"/>
+                        </h3>
+                        <t t-foreach="group['lines']" t-as="line">
+                            <div class="mb-3" name="cv_resume_line">
+                                <div class="d-flex justify-content-between">
+                                    <strong>
+                                        <span t-field="line.name"/>
+                                    </strong>
+                                    <span class="text-muted text-nowrap">
+                                        <span t-field="line.date_start"
+                                              t-options='{"format": "MMMM yyyy"}'/>
+                                        –
+                                        <t t-if="line.date_end">
+                                            <span t-field="line.date_end"
+                                                  t-options='{"format": "MMMM yyyy"}'/>
+                                        </t>
+                                        <t t-else="">
+                                            <span t-out="present_label"/>
+                                        </t>
+                                    </span>
+                                </div>
+                                <div t-if="line.description"
+                                     class="mt-1"
+                                     t-field="line.description"/>
+                            </div>
+                        </t>
+                    </div>
+                </t>
+
+                <!-- Skills, grouped by skill type -->
+                <t t-foreach="skill_groups[o]" t-as="skill_group"
+                   name="cv_skill_group">
+                    <div class="mb-4">
+                        <h3 class="border-bottom pb-1">
+                            <span t-out="skill_group['name'] or 'Övrigt'"/>
+                        </h3>
+                        <ul class="list-unstyled mb-0">
+                            <t t-foreach="skill_group['skills']"
+                               t-as="skill">
+                                <li>
+                                    <span t-field="skill.skill_id.name"/>
+                                    —
+                                    <span t-field="skill.skill_level_id.name"/>
+                                </li>
+                            </t>
+                        </ul>
+                    </div>
+                </t>
+            </div>
+        </t>
+    </template>
+
+    <!-- One document per employee. The loop is here, not inside the
+         document template, so `o` is bound before the layout is called. -->
+    <template id="report_employee_cv">
+        <t t-foreach="docs" t-as="o">
+            <t t-call="hr_cv_report.report_employee_cv_document"/>
+        </t>
+    </template>
+
+</odoo>

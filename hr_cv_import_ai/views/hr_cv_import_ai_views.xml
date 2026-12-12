@@ -1,0 +1,260 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+
+    <!-- ── CV parsing on the employee form ────────────────────────────
+         The block sits at the top of the Resume page (hr_skills owns that
+         page) so the upload button is where the CV data is. The state
+         line only appears once a parse has run — an employee who never
+         uploaded anything should not see an empty status box.
+         ================================================================ -->
+    <record id="hr_employee_view_form_cv_parse" model="ir.ui.view">
+        <field name="name">hr.employee.view.form.cv.parse</field>
+        <field name="model">hr.employee</field>
+        <field name="inherit_id" ref="hr_skills.hr_employee_view_form"/>
+        <field name="arch" type="xml">
+            <xpath expr="//page[@name='skills_resume']" position="inside">
+                <div class="row mb-3" name="cv_parse_block">
+                    <div class="col-12">
+                        <button name="action_upload_cv" type="object"
+                                string="Ladda upp CV för AI-tolkning"
+                                class="btn-primary"
+                                groups="hr.group_hr_user"/>
+                        <button name="action_open_cv_proposals" type="object"
+                                string="Granska CV-förslag"
+                                class="btn-secondary ms-2"
+                                invisible="not cv_pending_proposal_count"
+                                groups="hr.group_hr_user"/>
+                        <field name="cv_pending_proposal_count" invisible="1"/>
+                        <field name="cv_parse_job_count" invisible="1"/>
+                        <!-- The selection field is rendered once, inside
+                             the span: a hidden duplicate would be a second
+                             field node for the same name. -->
+                        <span class="ms-3 text-muted">
+                            <span invisible="not cv_parse_state">
+                                Senaste tolkning:
+                            </span>
+                            <field name="cv_parse_state" readonly="1"
+                                   nolabel="1" class="d-inline"/>
+                        </span>
+                        <div class="alert alert-warning mt-2 mb-0"
+                             invisible="cv_parse_state != 'failed'">
+                            <field name="cv_parse_error" readonly="1"
+                                   nolabel="1"/>
+                        </div>
+                    </div>
+                </div>
+            </xpath>
+        </field>
+    </record>
+
+    <!-- ── Upload wizard ────────────────────────────────────────────── -->
+    <record id="hr_cv_upload_wizard_view_form" model="ir.ui.view">
+        <field name="name">hr.cv.upload.wizard.form</field>
+        <field name="model">hr.cv.upload.wizard</field>
+        <field name="arch" type="xml">
+            <form string="Ladda upp CV">
+                <group>
+                    <field name="employee_id" readonly="1"/>
+                    <field name="upload" filename="filename"/>
+                    <field name="filename"/>
+                </group>
+                <p class="text-muted">
+                    Dokumentet tolkas av AI och resultatet läggs som
+                    förslag. Inget skrivs in i CV:t förrän du godkänt
+                    förslagen.
+                </p>
+                <footer>
+                    <button name="action_parse" type="object"
+                            string="Tolka" class="btn-primary"/>
+                    <button string="Avbryt" special="cancel"
+                            class="btn-secondary"/>
+                </footer>
+            </form>
+        </field>
+    </record>
+
+    <!-- ── Parsing job ──────────────────────────────────────────────── -->
+    <record id="hr_cv_parse_job_view_list" model="ir.ui.view">
+        <field name="name">hr.cv.parse.job.list</field>
+        <field name="model">hr.cv.parse.job</field>
+        <field name="arch" type="xml">
+            <list>
+                <field name="create_date" string="Skapad"/>
+                <field name="employee_id"/>
+                <field name="filename"/>
+                <field name="state" widget="badge"
+                       decoration-success="state == 'done'"
+                       decoration-danger="state == 'failed'"
+                       decoration-warning="state == 'running'"/>
+                <field name="ai_model"/>
+                <field name="proposal_count"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="hr_cv_parse_job_view_form" model="ir.ui.view">
+        <field name="name">hr.cv.parse.job.form</field>
+        <field name="model">hr.cv.parse.job</field>
+        <field name="arch" type="xml">
+            <form string="CV-tolkning">
+                <header>
+                    <button name="action_retry" type="object"
+                            string="Kör igen" invisible="state != 'failed'"
+                            class="btn-primary"/>
+                    <button name="action_open_proposals" type="object"
+                            string="Granska förslag"
+                            invisible="state != 'done'"/>
+                    <field name="state" widget="statusbar"/>
+                </header>
+                <sheet>
+                    <group>
+                        <group>
+                            <field name="employee_id" readonly="1"/>
+                            <field name="attachment_id" readonly="1"/>
+                            <field name="ai_model" readonly="1"/>
+                        </group>
+                        <group>
+                            <field name="create_date" readonly="1"
+                                   string="Skapad"/>
+                            <field name="proposal_count" readonly="1"/>
+                        </group>
+                    </group>
+                    <div class="alert alert-danger" role="alert"
+                         invisible="state != 'failed'">
+                        <field name="error_message" nolabel="1" readonly="1"/>
+                    </div>
+                    <notebook>
+                        <page string="Förslag" name="proposals">
+                            <field name="proposal_ids" readonly="1">
+                                <list>
+                                    <field name="proposal_type"/>
+                                    <field name="name"/>
+                                    <field name="line_type_id"/>
+                                    <field name="date_start"/>
+                                    <field name="date_end"/>
+                                    <field name="is_duplicate"/>
+                                    <field name="state" widget="badge"/>
+                                </list>
+                            </field>
+                        </page>
+                        <page string="Uttagen text" name="text">
+                            <field name="extracted_text" readonly="1"/>
+                        </page>
+                    </notebook>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="hr_cv_parse_job_action" model="ir.actions.act_window">
+        <field name="name">CV-tolkningar</field>
+        <field name="res_model">hr.cv.parse.job</field>
+        <field name="view_mode">list,form</field>
+    </record>
+
+    <!-- ── Proposal review ────────────────────────────────────────────
+         The list is the review interface: accept/reject per row, and
+         editing is allowed while the row is pending so a wrong date can
+         be fixed before it becomes CV data.
+         ================================================================ -->
+    <record id="hr_cv_proposal_view_list" model="ir.ui.view">
+        <field name="name">hr.cv.proposal.list</field>
+        <field name="model">hr.cv.proposal</field>
+        <field name="arch" type="xml">
+            <list create="0"
+                  decoration-muted="state == 'rejected'"
+                  decoration-info="is_duplicate"
+                  decoration-warning="needs_classification">
+                <field name="proposal_type"/>
+                <field name="name" readonly="state != 'pending'"/>
+                <field name="line_type_id"
+                       readonly="state != 'pending' or proposal_type != 'resume_line'"
+                       invisible="proposal_type != 'resume_line'"/>
+                <field name="date_start"
+                       readonly="state != 'pending'"
+                       invisible="proposal_type != 'resume_line'"/>
+                <field name="date_end"
+                       readonly="state != 'pending'"
+                       invisible="proposal_type != 'resume_line'"/>
+                <field name="skill_id"
+                       readonly="state != 'pending' or proposal_type != 'skill'"
+                       invisible="proposal_type != 'skill'"/>
+                <field name="skill_level_id"
+                       readonly="state != 'pending' or proposal_type != 'skill'"
+                       invisible="proposal_type != 'skill'"/>
+                <field name="level_hint" invisible="proposal_type != 'skill'"/>
+                <field name="existing_level" invisible="proposal_type != 'skill'"/>
+                <field name="is_duplicate"/>
+                <field name="needs_classification" column_invisible="True"/>
+                <field name="state" widget="badge"/>
+                <button name="action_accept" type="object" string="Godkänn"
+                        icon="fa-check" invisible="state != 'pending'"/>
+                <button name="action_reject" type="object" string="Avvisa"
+                        icon="fa-times" invisible="state != 'pending'"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="hr_cv_proposal_view_form" model="ir.ui.view">
+        <field name="name">hr.cv.proposal.form</field>
+        <field name="model">hr.cv.proposal</field>
+        <field name="arch" type="xml">
+            <form string="CV-förslag">
+                <header>
+                    <button name="action_accept" type="object"
+                            string="Godkänn" class="btn-primary"
+                            invisible="state != 'pending'"/>
+                    <button name="action_reject" type="object"
+                            string="Avvisa" invisible="state != 'pending'"/>
+                    <field name="state" widget="statusbar"/>
+                </header>
+                <sheet>
+                    <div class="alert alert-info" role="alert"
+                         invisible="not is_duplicate">
+                        Möjlig dubblett — en post med samma namn och
+                        överlappande period finns redan.
+                    </div>
+                    <div class="alert alert-warning" role="alert"
+                         invisible="not needs_classification">
+                        Typen kunde inte matchas. Välj typ innan du
+                        godkänner.
+                    </div>
+                    <group>
+                        <group>
+                            <field name="proposal_type"/>
+                            <field name="employee_id" readonly="1"/>
+                            <field name="name" readonly="state != 'pending'"/>
+                        </group>
+                        <group invisible="proposal_type != 'resume_line'">
+                            <field name="line_type_id"
+                                   readonly="state != 'pending'"/>
+                            <field name="date_start"
+                                   readonly="state != 'pending'"/>
+                            <field name="date_end"
+                                   readonly="state != 'pending'"/>
+                        </group>
+                        <group invisible="proposal_type != 'skill'">
+                            <field name="skill_id"
+                                   readonly="state != 'pending'"/>
+                            <field name="is_new_skill"/>
+                            <field name="skill_level_id"
+                                   readonly="state != 'pending'"/>
+                            <field name="level_hint"/>
+                            <field name="existing_level"/>
+                            <field name="evidence"/>
+                        </group>
+                    </group>
+                    <field name="description" readonly="state != 'pending'"
+                           invisible="proposal_type != 'resume_line'"/>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <record id="hr_cv_proposal_action" model="ir.actions.act_window">
+        <field name="name">CV-förslag</field>
+        <field name="res_model">hr.cv.proposal</field>
+        <field name="view_mode">list,form</field>
+    </record>
+
+</odoo>

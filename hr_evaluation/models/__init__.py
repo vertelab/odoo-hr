@@ -4,3 +4,4 @@
 
 from . import hr_evaluation_plan
 from . import hr_evaluation
+from . import hr_evaluation_skill

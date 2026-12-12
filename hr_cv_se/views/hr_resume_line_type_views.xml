@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+
+    <!-- is_education in the resume line type list.
+
+         The list is editable="bottom" and has no form view, so the flag has
+         to live in the list — a field only in a form would be unreachable
+         for an HR user.
+
+         Anchored on the name field rather than on the list root: another
+         module may add a column, and position="after" on a named field
+         survives that.
+         ================================================================ -->
+    <record id="hr_resume_line_type_tree_view_education" model="ir.ui.view">
+        <field name="name">hr.resume.line.type.list.education</field>
+        <field name="model">hr.resume.line.type</field>
+        <field name="inherit_id" ref="hr_skills.hr_resume_line_type_tree_view"/>
+        <field name="arch" type="xml">
+            <xpath expr="//field[@name='name']" position="after">
+                <field name="is_education"/>
+            </xpath>
+        </field>
+    </record>
+
+</odoo>
