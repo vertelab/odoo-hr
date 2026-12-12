@@ -48,7 +48,6 @@ _logger = logging.getLogger(__name__)
 # last segment, so a slightly different export does not fail outright.
 CONCEPT_URI_COLUMNS = ('conceptUri', 'concept_uri', 'uri')
 LABEL_COLUMNS = ('preferredLabel', 'preferred_label', 'label')
-DESCRIPTION_COLUMNS = ('description', 'definition')
 
 
 class HrSkillEscoImport(models.Model):
@@ -182,7 +181,6 @@ class HrSkillEscoImport(models.Model):
             # better than skipping a concept that exists.
             label = code.rstrip('/').rsplit('/', 1)[-1]
         label = label.strip()[:255]
-        description = (self._pick(row, DESCRIPTION_COLUMNS) or '').strip()
 
         Skill = self.env['hr.skill']
         existing = Skill.search([('esco', '=', code)], limit=1)

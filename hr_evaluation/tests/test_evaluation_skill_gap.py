@@ -56,7 +56,7 @@ class TestEvaluationSkillGap(TransactionCase):
     def test_below_and_above(self):
         low = self.skill_type.skill_level_ids.filtered(
             lambda l: l.level_progress == 25)
-        registered = self.env['hr.employee.skill'].create({
+        self.env['hr.employee.skill'].create({
             'employee_id': self.employee.id,
             'skill_id': self.skill.id,
             'skill_level_id': low.id,

@@ -29,7 +29,6 @@ class HrJob(models.Model):
 
     @api.depends('skill_ids')
     def _compute_talent_pool_match_count(self):
-        Entry = self.env['hr.talent.pool.entry']
         for job in self:
             job.talent_pool_match_count = len(job._talent_pool_matches())
 

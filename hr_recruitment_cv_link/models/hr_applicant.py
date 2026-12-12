@@ -50,8 +50,6 @@ class HrApplicant(models.Model):
 
     def _cv_transfer_notification(self, title, message, candidate,
                                   needs_parse=False):
-        action = self.env.ref(
-            'hr_recruitment_cv_link.action_transfer_cv_wizard').id
         return {
             'type': 'ir.actions.client',
             'tag': 'display_notification',
