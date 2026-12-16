@@ -56,6 +56,16 @@ class LunchChoiceLine(models.Model):
     # now() and was recomputed whenever parent_id or vote_user changed, which
     # moved an old vote to today. The vote date must stay where it was cast.
     vote_date = fields.Datetime(default=fields.Datetime.now, store=True)
+    # The day the vote belongs to, as a plain Date. Read from the session, not
+    # from vote_date: a vote cast at 23:59 belongs to the day's session, and
+    # the session's date is the one the unique constraint uses. Stored so the
+    # pivot can group on it — a Many2one cannot be a pivot column as a date.
+    vote_day = fields.Date(
+        string="Day",
+        related="session_id.date",
+        store=True,
+        index=True,
+    )
 
     # One vote per user per restaurant PER DAY, guaranteed by the database.
     # The constraint used to be (parent_id, vote_user) — one vote per

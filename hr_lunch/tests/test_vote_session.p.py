@@ -363,3 +363,42 @@ class TestVoteSession(TransactionCase):
         """En lyckad slumpad röst hamnar i dagens session."""
         self.Choice.with_user(self.voter).vote_random_restaurant()
         self.assertEqual(len(self._today().line_ids), 1)
+
+    # ------------------------------------------------------------------
+    # vote_day: the pivot's day column
+    # ------------------------------------------------------------------
+    def test_vote_day_follows_the_session(self):
+        """vote_day är sessionens datum — inte vote_date:s klocka.
+
+        Pivoten grupperar på vote_day, så fältet måste vara en Date som följer
+        sessionen. En röst kl 23:59 hör till dagen den lades i sessionen.
+        """
+        session = self.Session.create({
+            'date': fields.Date.context_today(self.Session) - timedelta(days=2),
+            'state': 'closed',
+        })
+        vote = self.Vote.create({
+            'session_id': session.id,
+            'parent_id': self.pizza.id,
+            'vote_user': self.voter.id,
+        })
+        self.assertEqual(vote.vote_day, session.date)
+
+    def test_vote_day_is_groupable(self):
+        """vote_day går att gruppera på — det är vad pivoten gör."""
+        session = self.Session.create({
+            'date': fields.Date.context_today(self.Session) - timedelta(days=3),
+            'state': 'closed',
+        })
+        self.Vote.create({
+            'session_id': session.id,
+            'parent_id': self.pizza.id,
+            'vote_user': self.voter.id,
+        })
+        groups = self.Vote._read_group(
+            [('session_id', '=', session.id)],
+            ['vote_day'],
+            ['__count'],
+        )
+        self.assertEqual(groups[0][0], session.date)
+        self.assertEqual(groups[0][1], 1)

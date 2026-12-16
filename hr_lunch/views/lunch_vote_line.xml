@@ -1,0 +1,103 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+
+    <!-- The votes as data: one row per vote, with the three dimensions the
+         vote actually has — the day (the session), the person and the
+         restaurant. Before this the only way to see a vote was as a tab
+         inside a restaurant's form or a session's form, which answers
+         "who voted for this restaurant" but not "who voted what on
+         Tuesday". -->
+
+    <record id="lunch_vote_line_action" model="ir.actions.act_window">
+        <field name="name">Votes</field>
+        <field name="res_model">lunch.choice.line</field>
+        <field name="view_mode">list,pivot,form</field>
+    </record>
+
+    <record id="lunch_vote_line_list" model="ir.ui.view">
+        <field name="name">lunch.choice.line.list</field>
+        <field name="model">lunch.choice.line</field>
+        <field name="arch" type="xml">
+            <list string="Votes">
+                <field name="vote_day"/>
+                <field name="session_id"/>
+                <field name="vote_user"/>
+                <field name="parent_id"/>
+                <field name="vote_date"/>
+            </list>
+        </field>
+    </record>
+
+    <record id="lunch_vote_line_form" model="ir.ui.view">
+        <field name="name">lunch.choice.line.form</field>
+        <field name="model">lunch.choice.line</field>
+        <field name="arch" type="xml">
+            <form string="Vote">
+                <sheet>
+                    <group>
+                        <group>
+                            <field name="vote_day"/>
+                            <field name="session_id"/>
+                        </group>
+                        <group>
+                            <field name="vote_user"/>
+                            <field name="parent_id"/>
+                            <field name="vote_date"/>
+                        </group>
+                    </group>
+                </sheet>
+            </form>
+        </field>
+    </record>
+
+    <!-- Rows = restaurant, columns = day (the session's date, via vote_day).
+         The measure is the default: number of records, i.e. number of
+         votes. The column can be switched to vote_user in the pivot. -->
+    <record id="lunch_vote_line_pivot" model="ir.ui.view">
+        <field name="name">lunch.choice.line.pivot</field>
+        <field name="model">lunch.choice.line</field>
+        <field name="arch" type="xml">
+            <pivot string="Votes">
+                <field name="parent_id" type="row"/>
+                <field name="vote_day" type="col"/>
+                <field name="vote_user" type="col"/>
+            </pivot>
+        </field>
+    </record>
+
+    <record id="lunch_vote_line_search" model="ir.ui.view">
+        <field name="name">lunch.choice.line.search</field>
+        <field name="model">lunch.choice.line</field>
+        <field name="arch" type="xml">
+            <search>
+                <field name="vote_user"/>
+                <field name="parent_id"/>
+                <field name="session_id"/>
+                <field name="vote_day"/>
+                <filter name="open" string="Open"
+                        domain="[('session_id.state','=','open')]"/>
+                <filter name="closed" string="Closed"
+                        domain="[('session_id.state','=','closed')]"/>
+                <separator/>
+                <filter name="this_week" string="This week" date="vote_day"/>
+                <group expand="0" string="Group By">
+                    <filter name="group_day" string="Day"
+                            context="{'group_by': 'vote_day:day'}"/>
+                    <filter name="group_user" string="Voter"
+                            context="{'group_by': 'vote_user'}"/>
+                    <filter name="group_restaurant" string="Restaurant"
+                            context="{'group_by': 'parent_id'}"/>
+                </group>
+            </search>
+        </field>
+    </record>
+
+    <menuitem
+        id="lunch_vote_line_menu"
+        name="Votes"
+        parent="options_menu"
+        action="lunch_vote_line_action"
+        sequence="6"
+    />
+
+</odoo>
