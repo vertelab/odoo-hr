@@ -44,6 +44,14 @@ class ResConfigSettings(models.TransientModel):
         compute="_compute_lunch_company_position_set",
         help="Unset means every restaurant shows a distance of 0.",
     )
+    lunch_overpass_timeout = fields.Integer(
+        string="Overpass timeout (s)",
+        config_parameter="hr_lunch.overpass_timeout",
+        default=90,
+        help="Seconds to wait for one Overpass mirror. The reference instance "
+             "takes 37-52 s for a 2 km query, so 30 s times out. 0 means the "
+             "module default (90).",
+    )
 
     @api.depends("lunch_company_lat", "lunch_company_lon")
     def _compute_lunch_company_position_set(self):

@@ -9,14 +9,20 @@ Two rules shape the code:
 - The external source is unstable. Overpass has three public mirrors and any
   of them can answer 502. All three are tried, and if none answers the user
   gets a clear message instead of a traceback — and the catalogue is untouched.
+  The message carries the last error, because "not answering" cannot tell
+  "try again" from "this will never work".
 - A suggestion that is already in the catalogue is not a suggestion. Dedup runs
   on the normalised name plus the position, and on street plus cuisine for a
   restaurant that has been renamed.
+- When Overpass is down the wizard still works: a manual row (name + address)
+  is geocoded through Nominatim, which is the same service the company
+  position uses.
 """
 
 import json
 import logging
 import re
+import time
 import urllib.parse
 import urllib.request
 
@@ -25,18 +31,34 @@ from odoo.exceptions import UserError
 
 from odoo.addons.hr_lunch.models.lunch_cuisine import apply_cuisine_tags, map_cuisine
 from odoo.addons.hr_lunch.models.lunch_geo import haversine
-from odoo.addons.hr_lunch.models.res_config_settings import NOMINATIM_USER_AGENT
+from odoo.addons.hr_lunch.models.res_config_settings import (
+    NOMINATIM_TIMEOUT,
+    NOMINATIM_URL,
+    NOMINATIM_USER_AGENT,
+)
 
 _logger = logging.getLogger(__name__)
 
 # Public Overpass mirrors, tried in order. The first is the reference
 # instance; the other two are listed by the OSM wiki as public alternatives.
+# Measured 2026-12-16: the reference instance answers in 37-52 s (and 502 when
+# its queue is full), the other two answer HTTP 200 with an HTML error page
+# ("open64: 2 No such file or directory /opt/osm/db//osm3s_osm_base"). They
+# are kept because a mirror can come back, but the timeout is sized for the
+# reference instance, not for 30 s.
 OVERPASS_MIRRORS = [
     "https://overpass-api.de/api/interpreter",
     "https://overpass.kumi.systems/api/interpreter",
     "https://overpass.private.coffee/api/interpreter",
 ]
-OVERPASS_TIMEOUT = 30
+# Default seconds to wait for one mirror. The reference instance takes 37-52 s
+# for a 2 km query, so 30 s was guaranteed to time out. The value is a setting
+# (hr_lunch.overpass_timeout) so a slower site can raise it without a patch.
+OVERPASS_TIMEOUT = 90
+# A 502 from the reference instance means its queue is full and it answers
+# immediately; one retry after a short wait is usually enough.
+OVERPASS_RETRIES = 2
+OVERPASS_RETRY_WAIT = 1.0
 
 # A suggestion this close to an existing row is the same restaurant.
 DEDUP_DISTANCE_M = 60
@@ -111,6 +133,11 @@ class LunchDiscoveryWizard(models.TransientModel):
         inverse_name="wizard_id",
         string="Suggestions",
     )
+    # The fallback when Overpass is down: name + address typed by the user.
+    # The address is geocoded through Nominatim; a failed geocode still
+    # creates the restaurant, without a position.
+    manual_name = fields.Char(string="Name")
+    manual_address = fields.Char(string="Address")
 
     @api.model
     def _company_position(self):
@@ -151,26 +178,54 @@ class LunchDiscoveryWizard(models.TransientModel):
             "out center tags;"
         )
 
+    @api.model
+    def _overpass_timeout(self):
+        """Seconds to wait for one mirror, from the setting or the default."""
+        params = self.env["ir.config_parameter"].sudo()
+        # #if VERSION >= "20.0"
+        raw = params.get_str("hr_lunch.overpass_timeout", default="")
+        # #else
+        raw = params.get_param("hr_lunch.overpass_timeout", default="")
+        # #endif
+        try:
+            return int(float(raw)) or OVERPASS_TIMEOUT
+        except (TypeError, ValueError):
+            return OVERPASS_TIMEOUT
+
     def _fetch_overpass(self, query):
-        """The Overpass payload, or None when no mirror answered.
+        """(payload, last_error) — payload is None when no mirror answered.
 
         Every mirror is tried in order. A 502, a timeout and a broken JSON body
         are the same outcome here: try the next one. The error is logged with
-        the mirror that failed, so a dead mirror is visible in the log.
+        the mirror that failed, so a dead mirror is visible in the log, and the
+        last one is returned so the user can be told what happened.
+
+        A mirror that answers HTTP 200 with an HTML error page (the two
+        non-reference mirrors do) is not an answer: json.loads raises, and the
+        exception is the reason the user sees.
         """
         data = urllib.parse.urlencode({"data": query}).encode("utf-8")
+        timeout = self._overpass_timeout()
+        last_error = None
         for url in OVERPASS_MIRRORS:
-            request = urllib.request.Request(
-                url,
-                data=data,
-                headers={"User-Agent": NOMINATIM_USER_AGENT},
-            )
-            try:
-                with urllib.request.urlopen(request, timeout=OVERPASS_TIMEOUT) as response:
-                    return json.loads(response.read().decode("utf-8"))
-            except Exception as error:  # network, timeout, 502, bad JSON
-                _logger.warning("Overpass mirror %s failed: %s", url, error)
-        return None
+            for attempt in range(OVERPASS_RETRIES):
+                request = urllib.request.Request(
+                    url,
+                    data=data,
+                    headers={"User-Agent": NOMINATIM_USER_AGENT},
+                )
+                try:
+                    with urllib.request.urlopen(request, timeout=timeout) as response:
+                        return json.loads(response.read().decode("utf-8")), None
+                except Exception as error:  # network, timeout, 502, bad JSON
+                    last_error = error
+                    _logger.warning(
+                        "Overpass mirror %s failed (attempt %s/%s): %s",
+                        url, attempt + 1, OVERPASS_RETRIES, error,
+                    )
+                    if attempt + 1 < OVERPASS_RETRIES:
+                        time.sleep(OVERPASS_RETRY_WAIT)
+        return None, last_error
 
     @api.model
     def _element_position(self, element):
@@ -271,11 +326,16 @@ class LunchDiscoveryWizard(models.TransientModel):
                   "to search.")
             )
 
-        payload = self._fetch_overpass(self._overpass_query(lat, lon, self.radius_m))
+        payload, last_error = self._fetch_overpass(
+            self._overpass_query(lat, lon, self.radius_m)
+        )
         if payload is None:
             raise UserError(
                 _("Overpass is not answering — the catalogue is unchanged. "
-                  "Try again later; no restaurant was added or changed.")
+                  "Last error: %(error)s. Try again later; no restaurant was "
+                  "added or changed. You can also add a restaurant by hand "
+                  "in the Manual row below.")
+                % {"error": last_error or _("no mirror answered")}
             )
 
         existing = self._existing_restaurants()
@@ -338,6 +398,68 @@ class LunchDiscoveryWizard(models.TransientModel):
         return self._notify(
             _("%(count)s suggestions found. Tick the ones to add.")
             % {"count": len(values)},
+            "success",
+        )
+
+    @api.model
+    def _geocode_address(self, address):
+        """(lat, lon) for an address via Nominatim, or (None, None).
+
+        Same service and User-Agent as the company position. A service that
+        does not answer is a normal outcome, not an error: the caller creates
+        the restaurant without a position and says so.
+        """
+        if not address:
+            return None, None
+        query = urllib.parse.urlencode({"q": address, "format": "json", "limit": 1})
+        request = urllib.request.Request(
+            f"{NOMINATIM_URL}?{query}",
+            headers={"User-Agent": NOMINATIM_USER_AGENT},
+        )
+        try:
+            with urllib.request.urlopen(request, timeout=NOMINATIM_TIMEOUT) as response:
+                results = json.loads(response.read().decode("utf-8"))
+        except Exception as error:
+            _logger.warning("Nominatim geocoding failed for %r: %s", address, error)
+            return None, None
+        if not results:
+            return None, None
+        try:
+            return float(results[0]["lat"]), float(results[0]["lon"])
+        except (KeyError, TypeError, ValueError):
+            return None, None
+
+    def action_add_manual(self):
+        """Create one restaurant from the manual row, geocoded via Nominatim.
+
+        The way to add a restaurant when Overpass is down. Without a name
+        nothing is created. A failed geocode still creates the restaurant,
+        without a position, and the message says so.
+        """
+        self.ensure_one()
+        name = (self.manual_name or "").strip()
+        if not name:
+            return self._notify(
+                _("Enter a name for the restaurant first."), "warning"
+            )
+        address = (self.manual_address or "").strip()
+        lat, lon = self._geocode_address(address)
+        self.env["lunch.choice"].create({
+            "rest_name": name,
+            "rest_address": address or False,
+            "geo_lat": lat or 0.0,
+            "geo_lon": lon or 0.0,
+        })
+        if lat is None or lon is None:
+            return self._notify(
+                _("%(name)s was added without a position — the address could "
+                  "not be geocoded. Set the coordinates by hand if you need "
+                  "the distance.") % {"name": name},
+                "warning",
+            )
+        return self._notify(
+            _("%(name)s was added at %(lat)s, %(lon)s.")
+            % {"name": name, "lat": lat, "lon": lon},
             "success",
         )
 

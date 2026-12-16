@@ -29,6 +29,18 @@
                         <field name="geo_lon" optional="hide"/>
                     </list>
                 </field>
+                <!-- The fallback when Overpass is down: name + address typed
+                     by the user, geocoded through Nominatim. -->
+                <group string="Add a restaurant by hand">
+                    <group>
+                        <field name="manual_name"/>
+                        <field name="manual_address"/>
+                    </group>
+                    <group>
+                        <button name="action_add_manual" string="Add by hand"
+                                type="object" class="btn-secondary"/>
+                    </group>
+                </group>
                 <footer>
                     <button name="fetch_suggestions" string="Fetch suggestions"
                             type="object" class="btn-secondary"/>
