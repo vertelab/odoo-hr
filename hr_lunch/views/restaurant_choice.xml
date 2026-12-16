@@ -438,7 +438,7 @@
         name="About"
         parent="options_menu"
         action="message_wizard_action"
-        sequence="5"
+        sequence="10"
     />
 
     <menuitem
@@ -446,14 +446,14 @@
         name="Lunch Tags"
         parent="options_menu"
         action="lunch_tag_action"
-        sequence="7"
+        sequence="8"
     />
 
     <menuitem id="lunch_menu_order"
         name="Take Away Orders"
         parent="options_menu"
-        action="take_away_action" 
-        sequence = "6"/>
+        action="take_away_action"
+        sequence="7"/>
 
     <!-- End Vote och Clear All Votes togs bort 2026-11-27.
          Båda gjorde samma sak som cron-jobbet (`daily_procedure` /

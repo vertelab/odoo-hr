@@ -58,7 +58,7 @@ class LunchChoiceOrder(models.Model):
                 'type': 'ir.actions.act_window',
                 'name': 'Take Away Order for ' + lunch_choice.rest_name,
                 'res_model': 'lunch.choice.order',
-                'view_mode': 'tree,form',
+                'view_mode': 'list,form',
                 'domain' : domain
             }
             return action

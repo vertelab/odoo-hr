@@ -421,19 +421,48 @@ class LunchChoice(models.Model):
 
     
     @api.model
-    def vote_random_restaurant(self):
-        """Place a random vote. Was decorated @api.depends — it is an action."""
-        restaurants = self.search([])
-        if restaurants:
-            random_restaurant = random.choice(restaurants)
-            random_restaurant.action_vote()
-        return {
-        'type': 'ir.actions.client',
-        'tag': 'reload'
-        }
-        
+    def _notify(self, message, notification_type="warning"):
+        """A notification action, so a menu item reports without a traceback.
 
-    
+        Same shape as the discovery wizard's `_notify`: a server action is
+        called from a menu and has no form to show an error in.
+        """
+        return {
+            'type': 'ir.actions.client',
+            'tag': 'display_notification',
+            'params': {
+                'type': notification_type,
+                'message': message,
+                'sticky': False,
+            },
+        }
+
+    @api.model
+    def vote_random_restaurant(self):
+        """Place a random vote. Was decorated @api.depends — it is an action.
+
+        `action_vote` refuses a closed session and a full three-vote quota by
+        raising UserError. A menu item must not end in a traceback, so both
+        are turned into a message here.
+        """
+        session = self.env["lunch.vote.session"]._today_session()
+        if session.state != "open":
+            return self._notify(_("Today's vote is closed. No more votes can be cast."))
+
+        restaurants = self.search([])
+        if not restaurants:
+            return self._notify(_("No restaurants in the catalogue."))
+
+        random_restaurant = random.choice(restaurants)
+        try:
+            random_restaurant.action_vote()
+        except UserError as error:
+            return self._notify(str(error))
+        return {
+            'type': 'ir.actions.client',
+            'tag': 'reload'
+        }
+
     def random_rest(self):
         restaurants = self.search([('daily_rest', '=', True)])
         if restaurants:
@@ -444,7 +473,7 @@ class LunchChoice(models.Model):
                 'name': 'Random Restaurants',
                 'type': 'ir.actions.act_window',
                 'res_model': 'lunch.choice',
-                'view_mode': 'tree,form,kanban',
+                'view_mode': 'list,form,kanban',
                 'domain': [('id', 'in', random_restaurants.ids)],
             }
         else:
@@ -452,18 +481,28 @@ class LunchChoice(models.Model):
 
     @api.model
     def show_top_three(self):
-        lunch_records = self.search([])
-        top_three_restaurants = lunch_records.filtered(lambda r: len(r.line_ids) > 0).sorted(key=lambda r: len(r.line_ids), reverse=True)[:3]
-        if top_three_restaurants:
-            return {
-                'name': 'Top 3 Restaurants',
-                'type': 'ir.actions.act_window',
-                'res_model': 'lunch.choice',
-                'view_mode': 'tree,form,kanban',
-                'domain': [('id', 'in', top_three_restaurants.ids)],
-            }
-        else:
-            raise UserError("No restaurants with votes found")
+        """Today's three leaders, not the all-time leaders.
+
+        `len(r.line_ids)` counted every vote ever cast once the sessions
+        stopped deleting rows — the menu item answered a question nobody
+        asked. The day's standings come from today's session; lifetime
+        statistics belong to `highscore` and the vote list.
+        """
+        session = self.env["lunch.vote.session"]._today()
+        if not session or not session.line_ids:
+            return self._notify(_("No votes have been cast today."))
+
+        counts = {}
+        for line in session.line_ids:
+            counts[line.parent_id.id] = counts.get(line.parent_id.id, 0) + 1
+        top_ids = sorted(counts, key=lambda rid: (-counts[rid], rid))[:3]
+        return {
+            'name': 'Top 3 Restaurants',
+            'type': 'ir.actions.act_window',
+            'res_model': 'lunch.choice',
+            'view_mode': 'list,form,kanban',
+            'domain': [('id', 'in', top_ids)],
+        }
 
 
     @api.depends('line_ids')

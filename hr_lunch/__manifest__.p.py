@@ -24,7 +24,7 @@
     # Version without the series: adapt_version() adds the branch's edition
     # when the module loads. Naming a series here makes one branch's output
     # wrong on every other branch (20.0.3.0 on 19.0 fails the registry).
-    'version': '4.0',
+    'version': '4.1',
     'summary': 'Choose where to eat!',
     # Categories can be used to filter modules in modules listing
     # Check https://github.com/odoo/odoo/blob/14.0/odoo/addons/base/data/ir_module_category_data.xml

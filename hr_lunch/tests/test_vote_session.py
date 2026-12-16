@@ -296,3 +296,70 @@ class TestVoteSession(TransactionCase):
 
         self.pizza.invalidate_recordset(['voter_amount'])
         self.assertEqual(self.pizza.voter_amount, 0)
+
+    # ------------------------------------------------------------------
+    # Options-menyn — dagens session, inte livstid
+    # ------------------------------------------------------------------
+    def test_show_top_three_counts_today_only(self):
+        """Topp 3 är dagens ställning, inte livstidsstatistik.
+
+        Gårdagen har många röster på pizzan; i dag har sushin flest. Pizzan
+        ska inte vara med bara för att den vann i går.
+        """
+        yesterday = self.Session.create({
+            'date': fields.Date.context_today(self.Session) - timedelta(days=1),
+            'state': 'closed',
+        })
+        for _ in range(5):
+            self.Vote.create({
+                'session_id': yesterday.id,
+                'parent_id': self.pizza.id,
+                'vote_user': self.voter.id,
+            })
+
+        self.sushi.with_user(self.voter).action_vote()
+
+        action = self.Choice.show_top_three()
+        self.assertEqual(action['type'], 'ir.actions.act_window')
+        self.assertIn(('id', 'in', [self.sushi.id]), action['domain'])
+
+    def test_show_top_three_without_votes_is_a_message(self):
+        """Tom dagens session ger ett meddelande, inte ett undantag."""
+        action = self.Choice.show_top_three()
+        self.assertEqual(action['tag'], 'display_notification')
+        self.assertEqual(action['params']['type'], 'warning')
+
+    def test_show_top_three_uses_list_not_tree(self):
+        """Odoo 18: list, inte tree."""
+        self.pizza.with_user(self.voter).action_vote()
+        action = self.Choice.show_top_three()
+        self.assertIn('list', action['view_mode'])
+        self.assertNotIn('tree', action['view_mode'])
+
+    def test_random_rest_uses_list_not_tree(self):
+        self.pizza.with_user(self.voter).action_vote()
+        action = self.Choice.random_rest()
+        self.assertIn('list', action['view_mode'])
+        self.assertNotIn('tree', action['view_mode'])
+
+    def test_random_vote_in_closed_session_is_a_message(self):
+        """Stängd session ger ett meddelande, inte ett undantag."""
+        session = self._today()
+        session.action_close()
+        action = self.Choice.vote_random_restaurant()
+        self.assertEqual(action['tag'], 'display_notification')
+        self.assertEqual(action['params']['type'], 'warning')
+
+    def test_random_vote_when_quota_is_full_is_a_message(self):
+        """Full kvot ger ett meddelande, inte ett undantag."""
+        self.pizza.with_user(self.voter).action_vote()
+        self.sushi.with_user(self.voter).action_vote()
+        self.thai.with_user(self.voter).action_vote()
+        action = self.Choice.with_user(self.voter).vote_random_restaurant()
+        self.assertEqual(action['tag'], 'display_notification')
+        self.assertEqual(action['params']['type'], 'warning')
+
+    def test_random_vote_creates_a_vote_in_todays_session(self):
+        """En lyckad slumpad röst hamnar i dagens session."""
+        self.Choice.with_user(self.voter).vote_random_restaurant()
+        self.assertEqual(len(self._today().line_ids), 1)

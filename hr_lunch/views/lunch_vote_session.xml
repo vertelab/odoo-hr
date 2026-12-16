@@ -100,7 +100,7 @@
         name="Vote sessions"
         parent="options_menu"
         action="lunch_vote_session_action"
-        sequence="9"
+        sequence="5"
     />
 
 </odoo>
