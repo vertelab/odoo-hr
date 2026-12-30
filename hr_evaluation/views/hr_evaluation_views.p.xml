@@ -170,7 +170,19 @@
                                     <field name="required_level"/>
                                     <field name="current_level_self"/>
                                     <field name="current_level_manager"/>
+                                    <field name="registered_level_id"
+                                           optional="show"/>
+                                    <field name="level_gap" widget="badge"
+                                           decoration-success="level_gap == 'match'"
+                                           decoration-warning="level_gap == 'below'"
+                                           decoration-danger="level_gap == 'missing'"
+                                           optional="show"/>
                                     <field name="development_priority"/>
+                                    <button name="action_apply_to_cv"
+                                            type="object"
+                                            string="Skriv till CV"
+                                            icon="fa-arrow-right"
+                                            invisible="level_gap == 'match'"/>
                                 </list>
                                 <form>
                                     <group>
@@ -182,6 +194,11 @@
                                         <field name="current_level_self"/>
                                         <field name="current_level_manager"/>
                                         <field name="development_priority"/>
+                                    </group>
+                                    <group string="CV">
+                                        <field name="employee_skill_id"/>
+                                        <field name="registered_level_id"/>
+                                        <field name="level_gap"/>
                                     </group>
                                 </form>
                             </field>

@@ -30,12 +30,23 @@
 Skill ESCO
 ==========
 
-    Den här modulen lägger till ESCO skill types och skills i HR.
+    Den här modulen lägger till ESCO-koder på färdigheter och
+    färdighetstyper, samt en import av EU:s ESCO-taxonomi.
+
+    ESCO är opt-in: ingenting importeras förrän en administratör kör
+    importen. En databas utan ESCO-krav ska inte få 13 000 färdigheter i
+    sin dropdown.
+
+    Importen är idempotent (nyckeln är ESCO-koden), transaktionell (hela
+    filen eller ingenting) och raderar aldrig — en färdighet som försvunnit
+    ur ESCO kan fortfarande sitta på en anställds CV.
 
     Features:
 
-        - UI Integration: Extends 1 view(s) in the Odoo interface.
-        - Extends Odoo: Builds on display_name, hr.skill, hr.skill.level, hr.skill.type.
+        - ESCO-kod på hr.skill och hr.skill.type, unik när den är satt
+        - Import av ESCO CSV till en vald färdighetstyp
+        - Versionsspårning av importerad ESCO-version
+        - Koppling av ESCO-kod till befintlig färdighet (lookup)
     ''',
     'author': 'Vertel Sverige AB',
     'website': 'https://vertel.se/apps/odoo-hr/hr_skill_esco',
@@ -43,7 +54,9 @@ Skill ESCO
     'license': 'AGPL-3',
     'depends': ['hr_skills'],
     'data': [
+        'security/ir.model.access.csv',
         'views/hr_skills_esco_views.xml',
+        'views/hr_skill_esco_import_views.xml',
     ],
     'demo': [],
     'application': False,
