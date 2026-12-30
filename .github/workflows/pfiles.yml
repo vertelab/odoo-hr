@@ -19,4 +19,4 @@ permissions:
 
 jobs:
   pfiles:
-    uses: vertelab/pfiles-ci/.github/workflows/pfiles.yml@v11
+    uses: vertelab/pfiles-ci/.github/workflows/pfiles.yml@v12
